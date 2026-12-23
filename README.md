@@ -24,23 +24,25 @@ $ cat now.txt
 
 | | | |
 |:-:|---|---|
-| ♟️ | **RENES — RL Nash Equilibrium Solver** | Reimplemented & presented [arXiv 2405.03518](https://arxiv.org/abs/2405.03518) at the lab |
-| ⚖️ | [**Labor-Law AI Agent**](https://github.com/ghism137/AI_Agent_Ho_tro_tra_cuu_va_soan_thao_van_ban_phap_ly_luat_lao_dong) | Hybrid BM25 + BGE-M3 RAG with citations; money calculated by code, not the LLM |
+| ♟️ | **RENES — RL Nash Equilibrium Solver** · ORLab | Reimplemented [arXiv 2405.03518](https://arxiv.org/abs/2405.03518): RL modifies games so existing Nash solvers approximate equilibria better; presented to the lab |
+| ⚖️ | [**Labor-Law AI Agent**](https://github.com/ghism137/AI_Agent_Ho_tro_tra_cuu_va_soan_thao_van_ban_phap_ly_luat_lao_dong) · capstone, team of 3 | Crawling & chunking pipeline for legal docs; retrieval that respects legal hierarchy and effective dates — no superseded citations |
 | 💳 | [**IEEE-CIS Fraud Detection**](https://github.com/ghism137/IEEE-Fraud-Detection-with-Machine-Learning) | Leakage-proof pipeline · **AUC-PR 0.504** (14.3× random) · cost-optimal threshold |
-| 🌳 | [**Stock Clusters via MST**](https://github.com/ghism137/Stock-Correlation-Detection-via-Minimum-Spanning-Tree-MST-) | $d_{ij}=\sqrt{2(1-\rho_{ij})}$, hand-written Prim & Kruskal, ARI/NMI vs. sectors |
-| 🛢️ | [**Oil Spill SAR Segmentation**](https://github.com/ghism137/oil-spill-sar-segmentation) | Team project · U-Net / U-Net++ ensemble, Streamlit demo |
+| 🧮 | **CNN from scratch** · Deep Learning course | NumPy only: forward/backward, Adam, `im2col` convolution as matrix multiplication |
+| 🌳 | [**Stock Correlation Networks via MST**](https://github.com/ghism137/Stock-Correlation-Detection-via-Minimum-Spanning-Tree-MST-) | Log returns → $d_{ij}=\sqrt{2(1-\rho_{ij})}$ → MST revealing sector clusters; own MST verified against NetworkX |
+| 🛢️ | [**Oil Spill SAR Segmentation**](https://github.com/ghism137/oil-spill-sar-segmentation) · team | Trained and compared U-Net vs U-Net++ for pixel-level segmentation of SAR imagery |
+| ♞ | **Chessboard State & Move Detection** · team | Edge-detection board finding, image matching for the moved piece, legal-move check with python-chess |
 
-<sub>Also: protein–protein structure prediction with AlphaFold3 (dataset building, 2026).</sub>
+<sub>Also: protein–protein structure prediction with AlphaFold3 (data side: folding runs, dataset collection & processing), 2026.</sub>
 
 ### `$ pip list --user`
 
 <p>
-  <img src="https://skillicons.dev/icons?i=py,cpp,pytorch,sklearn,latex,git,linux,aws&perline=8" alt="skills">
+  <img src="https://skillicons.dev/icons?i=py,cpp,pytorch,sklearn,opencv,latex,git,docker,aws&perline=9" alt="skills">
 </p>
 
 ### `$ tail -1 achievements.log`
 
-🥉 **Third Prize — ICPC Northern Vietnam** · 10 Coursera certificates (AWS, IBM, Google, Meta)
+🥉 **Third Prize — ICPC Northern Vietnam (2024)** · AI Hackathon Phenikaa (2025) · Coursera certificates (AWS, IBM, Google, Meta)
 
 ### 🦆 `$ ./duck --eat contributions`
 
