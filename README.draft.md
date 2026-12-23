@@ -42,7 +42,7 @@ $ cat now.txt
 
 ### `$ tail -1 achievements.log`
 
-🥉 **Third Prize — ICPC Northern Vietnam (2024)** · AI Hackathon Phenikaa (2025) · Coursera certificates (AWS, IBM, Google, Meta)
+🥉 **Third Prize — ICPC Northern Vietnam (2024)** · competed in AI Hackathon Phenikaa (2025) · Coursera certificates (AWS, IBM, Google, Meta)
 
 ### 🦆 `$ ./duck --eat contributions`
 
