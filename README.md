@@ -49,6 +49,14 @@ $ cat now.txt
 🥉 **Third Prize — ICPC Northern Vietnam (2024)** · competed in AI Hackathon Phenikaa (2025) · Coursera certificates (AWS, IBM, Google, Meta)
 
 
+
+### 📊 `$ gh analytics`
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/ghism137/ghism137/output/stats-dark.svg">
+  <img src="https://raw.githubusercontent.com/ghism137/ghism137/output/stats.svg" alt="GitHub analytics: yearly totals, streaks, top languages, weekly rhythm" width="100%">
+</picture>
+
 <p align="center"><img src="./assets/garland.svg" width="100%" alt=""></p>
 
 ### 🎄 `$ ./santa --fly-over contributions`

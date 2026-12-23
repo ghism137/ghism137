@@ -42,6 +42,14 @@ Q_LAST = "query($u:String!){user(login:$u){contributionsCollection{contributionY
 Q_YEAR = ("query($u:String!,$f:DateTime!,$t:DateTime!){user(login:$u){"
           "contributionsCollection(from:$f,to:$t){%s %s}}}" % (CAL, REPOS))
 
+Q_STATS = """query($u:String!){user(login:$u){
+  followers{totalCount}
+  contributionsCollection{totalCommitContributions totalPullRequestContributions totalIssueContributions
+    totalPullRequestReviewContributions totalRepositoriesWithContributedCommits restrictedContributionsCount}
+  repositories(ownerAffiliations:OWNER,isFork:false,first:100,privacy:PUBLIC){totalCount nodes{stargazerCount
+    languages(first:10,orderBy:{field:SIZE,direction:DESC}){edges{size node{name color}}}}}}}"""
+
+STATS = {}          # filled by fetch(); empty in preview mode
 REPOS_BY_DAY = {}   # date -> {repo: commits}   (empty in preview mode)
 DAILY = {}          # date -> contributions, all time
 
@@ -73,6 +81,11 @@ def fetch(user, token):
     for y in cc["contributionYears"]:
         _absorb(_gql(token, Q_YEAR, u=user, f=f"{y}-01-01T00:00:00Z", t=f"{y}-12-31T23:59:59Z"))
     _absorb(cc)
+    body = json.dumps({"query": Q_STATS, "variables": {"u": user}}).encode()
+    req = urllib.request.Request("https://api.github.com/graphql", data=body,
+                                 headers={"Authorization": f"bearer {token}"})
+    with urllib.request.urlopen(req) as r:
+        STATS.update(json.load(r)["data"]["user"])
     grid = []
     for w in cc["contributionCalendar"]["weeks"]:
         col = [None] * 7
@@ -594,7 +607,100 @@ def xmas(grid, t):
     return "".join(o)
 
 
-WIDGETS = {"ticker": ticker, "stars": stars, "xmas": xmas}
+# ───────────────────────── 4. analytics card ─────────────────────────
+def _streaks():
+    d1 = max(DAILY)
+    days_ = sorted(DAILY)
+    longest = run = 0
+    prev = None
+    for d in days_:
+        if DAILY[d] > 0:
+            run = run + 1 if prev and (d - prev).days == 1 and DAILY[prev] > 0 else 1
+            longest = max(longest, run)
+        prev = d
+    cur, d = 0, d1 if DAILY.get(d1, 0) > 0 else d1 - dt.timedelta(days=1)
+    while DAILY.get(d, 0) > 0:
+        cur += 1; d -= dt.timedelta(days=1)
+    return cur, longest
+
+
+def stats(grid, t):
+    """Terminal-style analytics card: year totals, streaks, top languages, weekday rhythm."""
+    W, H = 900, 250
+    cc = STATS.get("contributionsCollection", {})
+    repos = STATS.get("repositories", {})
+    year = [c for d, c in DAILY.items() if d > max(DAILY) - dt.timedelta(days=365)]
+    cur, longest = _streaks()
+    stars = sum(n["stargazerCount"] for n in repos.get("nodes", []))
+    rows = [("contributions (1y)", sum(year)),
+            ("commits", cc.get("totalCommitContributions", "—")),
+            ("pull requests", cc.get("totalPullRequestContributions", "—")),
+            ("issues", cc.get("totalIssueContributions", "—")),
+            ("code reviews", cc.get("totalPullRequestReviewContributions", "—")),
+            ("repos committed to", cc.get("totalRepositoriesWithContributedCommits", "—")),
+            ("current streak", f"{cur} d"), ("longest streak", f"{longest} d"),
+            ("active days (1y)", sum(1 for c in year if c > 0)),
+            ("stars earned", stars if repos else "—")]
+    css = ("@keyframes gx{from{transform:scaleX(0)}to{transform:scaleX(1)}}"
+           ".gx{transform-box:fill-box;transform-origin:left;animation:gx 1s ease-out both}"
+           "@keyframes gy{from{transform:scaleY(0)}to{transform:scaleY(1)}}"
+           ".gy{transform-box:fill-box;transform-origin:bottom;animation:gy .9s ease-out both}"
+           "@keyframes bl{50%{opacity:0}}.cur{animation:bl 1s steps(1) infinite}")
+    o = [svg_open(W, H, t, css),
+         f'<text x="24" y="30" font-size="13" style="fill:{t["mute"]}">$ <tspan style="fill:{t["acc"]}">gh</tspan> '
+         f'analytics --user ghism137<tspan class="cur" style="fill:{t["acc"]}">▌</tspan></text>',
+         f'<line x1="300" x2="300" y1="46" y2="{H - 20}" stroke="{t["line"]}"/>',
+         f'<line x1="610" x2="610" y1="46" y2="{H - 20}" stroke="{t["line"]}"/>']
+    # column 1: key / value
+    for k, (lab, val) in enumerate(rows):
+        y = 58 + k * 18
+        o.append(f'<text x="24" y="{y}" font-size="12">{lab}</text>'
+                 f'<text x="280" y="{y}" font-size="12" text-anchor="end" style="fill:{t["fg"]};font-weight:700">{val}</text>')
+    # column 2: top languages (bytes across public, non-fork repos)
+    o.append(f'<text x="320" y="58" font-size="12" style="fill:{t["amb"]}"># top languages</text>')
+    lang = {}
+    for n in repos.get("nodes", []):
+        for e in n["languages"]["edges"]:
+            nm = e["node"]["name"]
+            lang.setdefault(nm, [0, e["node"]["color"] or t["acc"]])[0] += e["size"]
+    top = sorted(lang.items(), key=lambda kv: -kv[1][0])[:6]
+    tot = sum(v[0] for _, v in top) or 1
+    if top:
+        x = 320
+        for k, (nm, (sz, col)) in enumerate(top):
+            w = 270 * sz / tot
+            o.append(f'<rect class="gx" x="{x:.1f}" y="70" width="{max(w, 1):.1f}" height="10" fill="{col}" '
+                     f'style="animation-delay:{k * .12:.2f}s"/>')
+            x += w
+        for k, (nm, (sz, col)) in enumerate(top):
+            y = 104 + k * 20
+            o.append(f'<circle cx="326" cy="{y - 4}" r="5" fill="{col}"/>'
+                     f'<text x="338" y="{y}" font-size="12" style="fill:{t["fg"]}">{nm}</text>'
+                     f'<text x="590" y="{y}" font-size="12" text-anchor="end">{100 * sz / tot:.1f}%</text>')
+    else:
+        o.append(f'<text x="320" y="90" font-size="11">available when generated with the GitHub API</text>')
+    # column 3: weekday rhythm over the last year
+    o.append(f'<text x="630" y="58" font-size="12" style="fill:{t["amb"]}"># weekly rhythm (1y)</text>')
+    wk = [0] * 7
+    for d, c in DAILY.items():
+        if d > max(DAILY) - dt.timedelta(days=365):
+            wk[(d.weekday() + 1) % 7] += c
+    mx = max(wk) or 1
+    names = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"]
+    best = wk.index(max(wk))
+    for k, v in enumerate(wk):
+        bx, bh = 634 + k * 36, 120 * v / mx
+        o.append(f'<rect class="gy" x="{bx}" y="{196 - bh:.1f}" width="24" height="{max(bh, 1):.1f}" rx="3" '
+                 f'fill="{t["amb"] if k == best else t["acc"]}" opacity="{1 if k == best else .75}" '
+                 f'style="animation-delay:{k * .08:.2f}s"><title>{names[k]}: {v}</title></rect>'
+                 f'<text x="{bx + 12}" y="{190 - bh:.1f}" font-size="10" text-anchor="middle">{v}</text>'
+                 f'<text x="{bx + 12}" y="212" font-size="10" text-anchor="middle">{names[k]}</text>')
+    o.append(f'<text x="630" y="{H - 14}" font-size="10">busiest: <tspan style="fill:{t["amb"]}">{names[best]}</tspan>'
+             f' · {100 * max(wk) / (sum(wk) or 1):.0f}% of the year</text></svg>')
+    return "".join(o)
+
+
+WIDGETS = {"ticker": ticker, "stars": stars, "xmas": xmas, "stats": stats}
 
 
 def main():
