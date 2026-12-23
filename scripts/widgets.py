@@ -400,56 +400,91 @@ def _tree(x, base, h, dark, rnd, lights=True):
     return "".join(g)
 
 
-FACADES = ["#b23a3a", "#d9a441", "#2f6f73", "#efe2c7", "#8c5a3c", "#5b7fa6"]
+BRICKS = [("#a8402f", "#7e2d21"), ("#b5543a", "#86391f"), ("#93362a", "#6b231a")]
+
+
+def brick_defs():
+    """Three brick-wall patterns (running bond) in slightly different reds."""
+    out = []
+    for k, (b, m) in enumerate(BRICKS):
+        out.append(f'<pattern id="brick{k}" width="12" height="8" patternUnits="userSpaceOnUse">'
+                   f'<rect width="12" height="8" fill="{b}"/>'
+                   f'<path d="M0,0H12M0,4H12M3,0V4M9,4V8" stroke="{m}" stroke-width=".9"/></pattern>')
+    return "".join(out)
+
+
+def _stocking(x, y, col, delay):
+    """A Christmas stocking hanging from (x, y), toe pointing right, swaying."""
+    return (f'<g class="sock" style="animation-delay:{delay:.2f}s;transform-origin:{x:.1f}px {y:.1f}px">'
+            f'<line x1="{x:.1f}" y1="{y:.1f}" x2="{x:.1f}" y2="{y + 3:.1f}" stroke="#444" stroke-width=".6"/>'
+            f'<path d="M{x - 3:.1f},{y + 5:.1f} h6 v7 q0,2 2,2 h2 q2,0 2,2.5 q0,2.5 -2.5,2.5 h-6 q-3.5,0 -3.5,-3.5 Z" fill="{col}"/>'
+            f'<rect x="{x - 3.6:.1f}" y="{y + 3:.1f}" width="7.2" height="3" rx="1.2" fill="#fff"/></g>')
 
 
 def _house(cx, ground, bw, hh, rh, i, v, rnd):
-    """Gabled European townhouse: coloured or half-timbered facade, lit windows,
-    door with a wreath, snowy roof with eave lights, chimney smoke."""
+    """Red-brick terraced house: gabled snowy roof with eave lights, chimney (smoking
+    in months with commits), candle-lit windows, wreathed door, stockings on a garland."""
     x0, x1, yt = cx - bw / 2, cx + bw / 2, ground - hh
-    fac = FACADES[i % len(FACADES)]
-    timber = fac == "#efe2c7"
     g = [f'<g class="mt" style="animation-delay:{i * .07:.2f}s">',
-         f'<rect x="{x0:.1f}" y="{yt:.1f}" width="{bw:.1f}" height="{hh:.1f}" fill="{fac}" stroke="#3b2a22" stroke-width=".8"/>']
-    floors = max(1, int(hh // 17))
-    if timber:  # Fachwerk beams
-        for f in range(1, floors + 1):
-            y = ground - f * hh / floors
-            g.append(f'<line x1="{x0:.1f}" x2="{x1:.1f}" y1="{y:.1f}" y2="{y:.1f}" stroke="#5a3325" stroke-width="1.6"/>')
-        for xx in (x0 + 2, cx, x1 - 2):
-            g.append(f'<line x1="{xx:.1f}" x2="{xx:.1f}" y1="{yt:.1f}" y2="{ground:.1f}" stroke="#5a3325" stroke-width="1.6"/>')
-    # windows: two per floor above the ground floor, warm candle light
+         f'<rect x="{x0:.1f}" y="{yt:.1f}" width="{bw:.1f}" height="{hh:.1f}" fill="url(#brick{i % 3})"/>',
+         f'<line x1="{x0:.1f}" x2="{x0:.1f}" y1="{yt:.1f}" y2="{ground}" stroke="#4a1d16" stroke-width="1.2"/>']
+    floors = max(1, int(hh // 18))
+    fh = hh / floors
+    # stone cornice between floors
     for f in range(1, floors):
-        y = ground - (f + .72) * hh / floors
-        for wx in (cx - bw * .27, cx + bw * .13):
-            lit = rnd.random() < .8
-            g.append(f'<rect x="{wx:.1f}" y="{y:.1f}" width="{bw * .14:.1f}" height="{min(10, hh / floors * .55):.1f}" '
-                     f'fill="{"#ffd27a" if lit else "#2b3346"}" stroke="#3b2a22" stroke-width=".6"'
-                     f'{" class=" + chr(34) + "cw" + chr(34) + " style=" + chr(34) + f"animation-delay:{rnd.uniform(0, 1.8):.2f}s" + chr(34) if lit else ""}/>')
-    # door + wreath
-    dw, dh = bw * .2, min(14, hh * .55)
-    g.append(f'<rect x="{cx - dw / 2:.1f}" y="{ground - dh:.1f}" width="{dw:.1f}" height="{dh:.1f}" rx="{dw / 2:.1f}" fill="#4a2b1d"/>'
-             f'<circle cx="{cx:.1f}" cy="{ground - dh * .62:.1f}" r="{dw * .3:.1f}" fill="none" stroke="#2e7d32" stroke-width="1.8"/>'
-             f'<circle cx="{cx:.1f}" cy="{ground - dh * .62 + dw * .3:.1f}" r="1.1" fill="#d32f2f"/>')
-    if floors == 1 and hh > 14:  # tiny house: one window beside the door
-        g.append(f'<rect x="{cx + bw * .18:.1f}" y="{ground - hh * .7:.1f}" width="{bw * .14:.1f}" height="{hh * .35:.1f}" fill="#ffd27a" class="cw"/>')
-    # chimney + smoke (behind roof line, drawn first)
-    chx = cx + bw * .2
-    g.append(f'<rect x="{chx:.1f}" y="{yt - rh * .75:.1f}" width="{bw * .12:.1f}" height="{rh * .6:.1f}" fill="#7a3b2e"/>'
-             f'<rect x="{chx - 1:.1f}" y="{yt - rh * .78:.1f}" width="{bw * .12 + 2:.1f}" height="3" fill="#fff"/>')
+        y = ground - f * fh
+        g.append(f'<rect x="{x0:.1f}" y="{y - 1.2:.1f}" width="{bw:.1f}" height="2.4" fill="#e8dcc8" opacity=".85"/>')
+    # windows: white frame, warm light, snow on the sill
+    for f in range(1, floors):
+        y = ground - (f + .78) * fh
+        wh = min(11, fh * .58)
+        for wx in (cx - bw * .3, cx + bw * .14):
+            ww = bw * .16
+            lit = rnd.random() < .82
+            g.append(f'<rect x="{wx - 1:.1f}" y="{y - 1:.1f}" width="{ww + 2:.1f}" height="{wh + 2:.1f}" fill="#f4efe6"/>'
+                     f'<rect x="{wx:.1f}" y="{y:.1f}" width="{ww:.1f}" height="{wh:.1f}" '
+                     f'fill="{"#ffd27a" if lit else "#2b3346"}"'
+                     + (f' class="cw" style="animation-delay:{rnd.uniform(0, 1.8):.2f}s"' if lit else "") + '/>'
+                     f'<line x1="{wx + ww / 2:.1f}" x2="{wx + ww / 2:.1f}" y1="{y:.1f}" y2="{y + wh:.1f}" stroke="#f4efe6" stroke-width=".8"/>'
+                     f'<rect x="{wx - 2:.1f}" y="{y + wh:.1f}" width="{ww + 4:.1f}" height="2.2" rx="1" fill="#fff"/>')
+    # door + wreath + steps
+    dw, dh = bw * .2, min(15, fh * .75)
+    g.append(f'<rect x="{cx - dw / 2 - 2:.1f}" y="{ground - dh - 2:.1f}" width="{dw + 4:.1f}" height="{dh + 2:.1f}" '
+             f'rx="{dw / 2 + 2:.1f}" fill="#e8dcc8"/>'
+             f'<rect x="{cx - dw / 2:.1f}" y="{ground - dh:.1f}" width="{dw:.1f}" height="{dh:.1f}" rx="{dw / 2:.1f}" '
+             f'fill="{["#1f4d3a", "#2b3a67", "#5a2a20"][i % 3]}"/>'
+             f'<circle cx="{cx:.1f}" cy="{ground - dh * .6:.1f}" r="{dw * .3:.1f}" fill="none" stroke="#2e7d32" stroke-width="1.8"/>'
+             f'<circle cx="{cx:.1f}" cy="{ground - dh * .6 + dw * .3:.1f}" r="1.1" fill="#d32f2f"/>')
+    if floors == 1:
+        g.append(f'<rect x="{cx + bw * .2:.1f}" y="{ground - hh * .72:.1f}" width="{bw * .15:.1f}" height="{hh * .32:.1f}" '
+                 f'fill="#ffd27a" class="cw"/>')
+    # garland with stockings: under the first cornice (or under the eaves for one-floor houses)
+    gy = (ground - fh + 4) if floors > 1 else (yt + 3)
+    g.append(f'<path d="M{x0 + 2:.1f},{gy:.1f} Q{cx:.1f},{gy + 5:.1f} {x1 - 2:.1f},{gy:.1f}" stroke="#2e7d32" '
+             f'stroke-width="2.2" fill="none"/>')
+    cols = ["#d32f2f", "#2e7d32", "#c62828", "#f9a825"]
+    for k, sx in enumerate((x0 + bw * .22, x1 - bw * .22)):
+        sy = gy + 5 * 4 * ((sx - x0) / bw) * (1 - (sx - x0) / bw) / 2
+        g.append(_stocking(sx, sy, cols[(i + k) % 4], rnd.uniform(0, 2)))
+    # chimney (every house) + smoke when the month had commits
+    chx, chw = cx + bw * .18, bw * .13
+    g.append(f'<rect x="{chx:.1f}" y="{yt - rh * .85:.1f}" width="{chw:.1f}" height="{rh * .7:.1f}" fill="url(#brick{(i + 1) % 3})" '
+             f'stroke="#4a1d16" stroke-width=".6"/>'
+             f'<rect x="{chx - 1.5:.1f}" y="{yt - rh * .89:.1f}" width="{chw + 3:.1f}" height="3.5" fill="#e8dcc8"/>'
+             f'<rect x="{chx - 1.5:.1f}" y="{yt - rh * .92:.1f}" width="{chw + 3:.1f}" height="2" rx="1" fill="#fff"/>')
     if v:
         for k in range(3):
-            g.append(f'<circle class="sm" cx="{chx + bw * .06:.1f}" cy="{yt - rh * .82:.1f}" r="3" fill="#dfe6f2" '
+            g.append(f'<circle class="sm" cx="{chx + chw / 2:.1f}" cy="{yt - rh * .95:.1f}" r="3" fill="#dfe6f2" '
                      f'style="animation-delay:{k:.0f}s"/>')
-    # roof with snow, eave lights
-    g.append(f'<path d="M{x0 - 4:.1f},{yt:.1f} L{cx:.1f},{yt - rh:.1f} L{x1 + 4:.1f},{yt:.1f} Z" fill="#5a3325"/>'
-             f'<path d="M{x0 - 5:.1f},{yt + 1:.1f} L{cx:.1f},{yt - rh - 2:.1f} L{x1 + 5:.1f},{yt + 1:.1f} '
+    # gabled roof (slate) with snow + eave lights
+    g.append(f'<path d="M{x0 - 2:.1f},{yt:.1f} L{cx:.1f},{yt - rh:.1f} L{x1 + 2:.1f},{yt:.1f} Z" fill="#3d3a44"/>'
+             f'<path d="M{x0 - 3:.1f},{yt + 1:.1f} L{cx:.1f},{yt - rh - 2:.1f} L{x1 + 3:.1f},{yt + 1:.1f} '
              f'L{x1 - 1:.1f},{yt - 3:.1f} L{cx:.1f},{yt - rh + 6:.1f} L{x0 + 1:.1f},{yt - 3:.1f} Z" fill="#fbfdff"/>')
     for k in range(1, 8):
         tt = k / 8
-        for (ax, bx) in ((x0 - 4, cx), (cx, x1 + 4)):
-            lx = ax + (bx - ax) * tt
-            ly = (yt + (yt - rh - yt) * tt) if ax < cx else (yt - rh + rh * tt)
+        for left in (True, False):
+            lx = (x0 - 2) + (cx - x0 + 2) * tt if left else cx + (x1 + 2 - cx) * tt
+            ly = yt - rh * tt if left else yt - rh + rh * tt
             g.append(f'<circle class="lt" cx="{lx:.1f}" cy="{ly + 3:.1f}" r="1.3" '
                      f'fill="{["#ff5252", "#ffd54f", "#40c4ff", "#69f0ae"][(k + i) % 4]}" '
                      f'style="animation-delay:{rnd.uniform(0, 1.4):.2f}s"/>')
@@ -477,8 +512,8 @@ def _month_commits():
 
 
 def xmas(grid, t):
-    """A European Christmas street: one house per month (facade height ∝ √commits),
-    small trees between the houses, the moon in the middle and Santa's sleigh over the roofs."""
+    """A terrace of red-brick houses, one per month (facade height ∝ √commits), with
+    chimneys, stockings and lights; the moon in the middle and Santa's sleigh over the roofs."""
     W, H = 900, 320
     dark = t is THEME["dark"]
     rnd = random.Random(2512)
@@ -509,7 +544,7 @@ def xmas(grid, t):
          f'<stop offset=".6" stop-color="{sky[1]}"/><stop offset="1" stop-color="{sky[2]}"/></linearGradient>'
          f'<radialGradient id="moon"><stop offset="0" stop-color="#fffbe6"/><stop offset=".35" stop-color="#fff3c4" stop-opacity=".9"/>'
          f'<stop offset="1" stop-color="#fff3c4" stop-opacity="0"/></radialGradient>'
-         f'<clipPath id="card"><rect width="{W}" height="{H}" rx="12"/></clipPath></defs>',
+         f'{brick_defs()}<clipPath id="card"><rect width="{W}" height="{H}" rx="12"/></clipPath></defs>',
          '<g clip-path="url(#card)">', f'<rect width="{W}" height="{H}" fill="url(#sky)"/>']
     if dark:
         for _ in range(70):
@@ -527,8 +562,8 @@ def xmas(grid, t):
     peaks = []
     for i, v in enumerate(vals):
         cx = step * (i + .5)
-        bw = step * .62
-        rh = bw * .55                                   # steep gabled roof
+        bw = step                                       # terraced: houses share walls
+        rh = bw * .42                                   # gabled roof
         hh = 20 + (GROUND - TOP - rh - 20) * sq(v)      # facade height
         top = GROUND - hh - rh
         peaks.append((cx, top, hh, v, i))
@@ -537,11 +572,6 @@ def xmas(grid, t):
                  f'fill="{txt}">{v}</text>'
                  f'<text x="{cx:.0f}" y="{H - 10}" font-size="10" text-anchor="middle" fill="#5b7396">'
                  f'{months[i].strftime("%b")}</text>')
-    # a small tree between neighbouring houses, taller after busier months
-    for cx, top, hh, v, i in peaks:
-        if i < 11:
-            th = 12 + 30 * sq(v)
-            o.append(_tree(cx + step / 2, GROUND + 4, th, dark, rnd, lights=v > 0))
     # sleigh over the rooftops
     fly = [(-160, peaks[0][1] - 50)] + [(cx - 40, top - 40) for cx, top, *_ in peaks] + [(W + 160, peaks[-1][1] - 60)]
     team = (SANTA + "".join(_reindeer(x, nose=(x == 70)) for x in (22, 46, 70)) +
