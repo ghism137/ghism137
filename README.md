@@ -28,6 +28,7 @@ $ cat now.txt
 | | | |
 |:-:|---|---|
 | ♟️ | **RENES — RL Nash Equilibrium Solver** · ORLab | Reimplemented [arXiv 2405.03518](https://arxiv.org/abs/2405.03518): RL modifies games so existing Nash solvers approximate equilibria better; presented to the lab |
+| 🩺 | **Detection Doctor** (P-085) · AI20K team project · `private` · [live demo](https://c5-app-t085.koikoi.work) | Error diagnosis for 2D/3D ADAS detectors: labels every box (TP / FN / FP / LOC / CLASS…), slices errors by distance, occlusion, weather; a LangGraph agent clusters failures (SigLIP 2 + UMAP + HDBSCAN), a VLM explains, numbers verify, a human approves. nuScenes · KITTI · Waymo · BDD100K |
 | ⚖️ | [**Labor-Law AI Agent**](https://github.com/ghism137/AI_Agent_Ho_tro_tra_cuu_va_soan_thao_van_ban_phap_ly_luat_lao_dong) · capstone, team of 3 | Crawling & chunking pipeline for legal docs; retrieval that respects legal hierarchy and effective dates — no superseded citations |
 | 💳 | [**IEEE-CIS Fraud Detection**](https://github.com/ghism137/IEEE-Fraud-Detection-with-Machine-Learning) | Leakage-proof pipeline · **AUC-PR 0.504** (14.3× random) · cost-optimal threshold |
 | 🧮 | **CNN from scratch** · Deep Learning course | NumPy only: forward/backward, Adam, `im2col` convolution as matrix multiplication |
