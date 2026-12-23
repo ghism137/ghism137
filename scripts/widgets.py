@@ -355,7 +355,174 @@ def stars(grid, t):
     return "".join(out)
 
 
-WIDGETS = {"ticker": ticker, "stars": stars}
+# ───────────────────────── 3. Christmas range ─────────────────────────
+SANTA = """
+<g>
+  <path d="M-46 6 Q-40 14 -22 14 L8 14 Q14 14 16 9" fill="none" stroke="#c9a227" stroke-width="1.6"/>
+  <path d="M-42 -6 L-40 8 L-4 8 Q4 8 6 -2 L0 -2 L-2 2 L-36 2 L-36 -6 Z" fill="#c8102e" stroke="#7a0a1c" stroke-width=".8"/>
+  <path d="M-40 -6 Q-44 -10 -40 -12" fill="none" stroke="#c9a227" stroke-width="1.2"/>
+  <rect x="-34" y="-12" width="10" height="9" rx="2" fill="#2e7d32"/><rect x="-30" y="-12" width="2" height="9" fill="#ffd54f"/>
+  <path d="M-22 -2 L-20 -14 Q-16 -18 -12 -14 L-10 -2 Z" fill="#c8102e"/>
+  <circle cx="-16" cy="-18" r="3.6" fill="#f5d0b0"/>
+  <path d="M-19.5 -17 Q-16 -10 -12.5 -17 Z" fill="#fff"/>
+  <path d="M-20 -19 Q-16 -28 -10 -24 L-12 -20 Z" fill="#c8102e"/><circle cx="-9.5" cy="-24.5" r="1.6" fill="#fff"/>
+  <rect x="-20.5" y="-20.5" width="9" height="2" rx="1" fill="#fff"/>
+</g>"""
+
+
+def _reindeer(x, nose=False):
+    return (f'<g transform="translate({x},0)">'
+            f'<ellipse cx="0" cy="0" rx="7" ry="3.6" fill="#8d5524"/>'
+            f'<path d="M-4 2 L-6 8 M-2 2 L-1 8 M3 2 L2 8 M5 2 L7 8" stroke="#5d3a1a" stroke-width="1.2" class="legs"/>'
+            f'<path d="M5 -1 L9 -6" stroke="#8d5524" stroke-width="2.4"/>'
+            f'<ellipse cx="10.5" cy="-7" rx="3.2" ry="2.2" fill="#8d5524"/>'
+            f'<path d="M9 -9 L8 -13 L6 -14 M8 -13 L10 -15 M11 -9 L12 -13 L14 -14 M12 -13 L11 -15" '
+            f'stroke="#d7b98e" stroke-width=".9" fill="none"/>'
+            f'<circle cx="13.6" cy="-6.6" r="{1.4 if nose else 1}" fill="{"#ff1e1e" if nose else "#3b2412"}"'
+            f'{" class=\"nose\"" if nose else ""}/></g>')
+
+
+def _smooth(pts):
+    """Catmull-Rom → cubic Bézier path through pts."""
+    d = f"M{pts[0][0]:.1f},{pts[0][1]:.1f}"
+    for i in range(len(pts) - 1):
+        p0, p1, p2 = pts[max(i - 1, 0)], pts[i], pts[i + 1]
+        p3 = pts[min(i + 2, len(pts) - 1)]
+        c1 = (p1[0] + (p2[0] - p0[0]) / 6, p1[1] + (p2[1] - p0[1]) / 6)
+        c2 = (p2[0] - (p3[0] - p1[0]) / 6, p2[1] - (p3[1] - p1[1]) / 6)
+        d += f" C{c1[0]:.1f},{c1[1]:.1f} {c2[0]:.1f},{c2[1]:.1f} {p2[0]:.1f},{p2[1]:.1f}"
+    return d
+
+
+def _tree(x, base, h, dark, rnd, lights=True):
+    w = h * .55
+    g = [f'<rect x="{x - 1.5:.1f}" y="{base - h * .12:.1f}" width="3" height="{h * .12:.1f}" fill="#5d4037"/>']
+    green = "#1b4d2e" if dark else "#2e6b3f"
+    for k in range(3):
+        ty = base - h * .12 - k * h * .26
+        tw = w * (1 - k * .25)
+        g.append(f'<path d="M{x - tw / 2:.1f},{ty:.1f} L{x:.1f},{ty - h * .42:.1f} L{x + tw / 2:.1f},{ty:.1f} Z" fill="{green}"/>'
+                 f'<path d="M{x - tw / 2 + 2:.1f},{ty - 1:.1f} Q{x:.1f},{ty - 5:.1f} {x + tw / 2 - 2:.1f},{ty - 1:.1f}" '
+                 f'stroke="#fff" stroke-width="1.6" fill="none" opacity=".85"/>')
+    if lights:
+        for _ in range(int(h / 6)):
+            ly = base - h * .15 - rnd.uniform(0, h * .65)
+            spread = (base - h * .12 - ly) / (h * .85)
+            lx = x + rnd.uniform(-1, 1) * w * .45 * (1 - spread)
+            col = rnd.choice(["#ff5252", "#ffd54f", "#40c4ff", "#ff80ab", "#b2ff59"])
+            g.append(f'<circle class="lt" cx="{lx:.1f}" cy="{ly:.1f}" r="1.3" fill="{col}" '
+                     f'style="animation-delay:{rnd.uniform(0, 1.6):.2f}s"/>')
+        g.append(f'<path d="M{x},{base - h * 1.02:.1f} l1.2,2.6 2.8,.3 -2.1,1.9 .6,2.8 -2.5,-1.4 -2.5,1.4 .6,-2.8 '
+                 f'-2.1,-1.9 2.8,-.3 Z" fill="#ffd54f" class="lt"/>')
+    return "".join(g)
+
+
+def xmas(grid, t):
+    """Peaks = weekly contributions over the last year (height ∝ √count), Santa flies the ridge."""
+    W, H = 900, 320
+    dark = t is THEME["dark"]
+    rnd = random.Random(2512)
+    path = sorted(DAILY.items())
+    today = path[-1][0]
+    start = today - dt.timedelta(days=7 * 52 - 1)
+    weeks = [0] * 52
+    for d, c in path:
+        if d >= start:
+            weeks[(d - start).days // 7] += c
+    GROUND, TOP, X0, X1 = H - 46, 70, 0, W
+    peak = max(weeks) or 1
+    BASE = GROUND - 30  # foothills: a quiet week is a low hill, not flat ground
+    hgt = lambda v: BASE - (BASE - TOP) * math.sqrt(v / peak) + (6 if v == 0 else 0)
+    xs = [X0 + (X1 - X0) * (i + .5) / 52 for i in range(52)]
+    ridge = [(X0 - 10, hgt(0))] + [(x, hgt(v)) for x, v in zip(xs, weeks)] + [(X1 + 10, hgt(0))]
+    ridge_d = _smooth(ridge)
+    mount = ridge_d + f" L{X1 + 10},{H} L{X0 - 10},{H} Z"
+    snowline = BASE - (BASE - TOP) * 0.45
+
+    sky = ("#0b1430", "#1d2b5a", "#3a3f7a") if dark else ("#9cc3e6", "#cfe3f5", "#f3f8fc")
+    mcol = ("#4a5f9e", "#1a2550") if dark else ("#5d7fa8", "#3c5678")
+    far = "#1a2550" if dark else "#bcd0e6"
+    css = ("@keyframes fall{from{transform:translate(0,-20px)}to{transform:translate(var(--dx),340px)}}"
+           ".fl{animation:fall linear infinite}"
+           "@keyframes tw{50%{opacity:.25}}.st{animation:tw 2.6s ease-in-out infinite}"
+           "@keyframes blink{50%{opacity:.2}}.lt{animation:blink 1.4s steps(2) infinite}"
+           "@keyframes gallop{50%{transform:translateY(-1.5px)}}.team{animation:gallop .35s ease-in-out infinite}"
+           "@keyframes glow{50%{opacity:.4}}.nose{animation:glow .8s ease-in-out infinite}")
+    o = [f'<svg xmlns="http://www.w3.org/2000/svg" width="{W}" height="{H}" viewBox="0 0 {W} {H}">',
+         f'<style>text{{font-family:{MONO}}}{css}</style><defs>'
+         f'<linearGradient id="sky" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="{sky[0]}"/>'
+         f'<stop offset=".6" stop-color="{sky[1]}"/><stop offset="1" stop-color="{sky[2]}"/></linearGradient>'
+         f'<linearGradient id="mt" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="{mcol[0]}"/>'
+         f'<stop offset="1" stop-color="{mcol[1]}"/></linearGradient>'
+         f'<radialGradient id="moon"><stop offset="0" stop-color="#fffbe6"/><stop offset=".35" stop-color="#fff3c4" stop-opacity=".9"/>'
+         f'<stop offset="1" stop-color="#fff3c4" stop-opacity="0"/></radialGradient>'
+         f'<clipPath id="mclip"><path d="{mount}"/></clipPath><clipPath id="card"><rect width="{W}" height="{H}" rx="12"/></clipPath></defs>',
+         '<g clip-path="url(#card)">',
+         f'<rect width="{W}" height="{H}" fill="url(#sky)"/>']
+    if dark:
+        for _ in range(70):
+            o.append(f'<circle class="st" cx="{rnd.uniform(0, W):.0f}" cy="{rnd.uniform(0, H * .55):.0f}" '
+                     f'r="{rnd.uniform(.4, 1.2):.1f}" fill="#fff" style="animation-delay:{rnd.uniform(0, 2.6):.1f}s"/>')
+        o.append(f'<circle cx="{W - 110}" cy="62" r="46" fill="url(#moon)"/><circle cx="{W - 110}" cy="62" r="16" fill="#fff8dc"/>')
+    else:
+        o.append(f'<circle cx="{W - 110}" cy="62" r="40" fill="#fff" opacity=".55"/><circle cx="{W - 110}" cy="62" r="18" fill="#fff"/>')
+    # far decorative range
+    fr = [(x, GROUND - 40 - 50 * abs(math.sin(x / 70)) - 20 * abs(math.sin(x / 23))) for x in range(-20, W + 40, 30)]
+    o.append(f'<path d="{_smooth(fr)} L{W + 40},{H} L-20,{H} Z" fill="{far}" opacity=".55"/>')
+    # main range + snow caps
+    o.append(f'<path d="{mount}" fill="url(#mt)"/>')
+    zig = " ".join(f"L{x},{snowline + (6 if i % 2 else 0) + 4 * math.sin(x / 9):.1f}" for i, x in enumerate(range(W + 20, -30, -15)))
+    o.append(f'<g clip-path="url(#mclip)"><path d="M-30,0 L{W + 20},0 {zig} Z" fill="#f8fbff"/>'
+             f'<path d="M-30,0 L{W + 20},0 {zig} Z" fill="#cfe0f5" opacity=".35" transform="translate(4,3)"/></g>')
+    # summit flag on the highest week
+    ip = max(range(52), key=lambda i: weeks[i])
+    px, py = xs[ip], hgt(weeks[ip])
+    fdir = -1 if px > W - 40 else 1
+    wk0 = start + dt.timedelta(days=7 * ip)
+    o.append(f'<path d="M{px:.1f},{py:.1f} L{px:.1f},{py - 22:.1f}" stroke="{t["fg"] if not dark else "#e5e7eb"}" stroke-width="1.2"/>'
+             f'<path d="M{px:.1f},{py - 22:.1f} l{12 * fdir},4 {-12 * fdir},4 Z" fill="#c8102e"/>'
+             f'<text x="{px - 16:.1f}" y="{py - 12:.1f}" font-size="10" text-anchor="end" '
+             f'fill="{"#e5e7eb" if dark else "#1f2328"}">summit · week of {wk0.strftime("%b %d")} · {weeks[ip]}</text>')
+    # month labels (drawn on the snow, after the trees)
+    months = []
+    for i in range(52):
+        d = start + dt.timedelta(days=7 * i)
+        if i and d.month != (d - dt.timedelta(days=7)).month:
+            months.append(f'<text x="{xs[i]:.0f}" y="{H - 7}" font-size="9" text-anchor="middle" fill="#5b7396">{d.strftime("%b")}</text>')
+    # snowy ground + trees
+    o.append(f'<path d="M0,{H - 26} Q{W * .25},{H - 38} {W * .5},{H - 28} T{W},{H - 30} L{W},{H} L0,{H} Z" fill="#f1f6fd"/>')
+    for x in sorted(rnd.uniform(10, W - 10) for _ in range(16)):
+        hh = rnd.uniform(24, 46)
+        o.append(_tree(x, H - 24 + rnd.uniform(-3, 6), hh, dark, rnd, lights=rnd.random() < .55))
+    o.extend(months)
+    # sleigh flying along the ridge
+    fly = [(x - 60, y - 46) for x, y in ridge[::3]] + [(W + 160, ridge[-1][1] - 60)]
+    fly = [(-160, fly[0][1])] + fly
+    team = (SANTA + "".join(_reindeer(x, nose=(x == 70)) for x in (22, 46, 70)) +
+            '<path d="M16 8 Q20 2 24 1 M16 8 L70 -2" stroke="#c9a227" stroke-width=".8" fill="none"/>')
+    o.append(f'<g><g class="team">{team}</g>'
+             f'<animateMotion dur="14s" repeatCount="indefinite" path="{_smooth(fly)}"/></g>')
+    # sparkle trail
+    for k in range(6):
+        o.append(f'<circle r="{1.6 - k * .2:.1f}" fill="#ffe082" opacity="{.9 - k * .13:.2f}">'
+                 f'<animateMotion dur="14s" begin="-{(k + 1) * .12:.2f}s" repeatCount="indefinite" path="{_smooth(fly)}"/></circle>')
+    # snowfall
+    for _ in range(90):
+        r = rnd.uniform(.8, 2.4)
+        o.append(f'<circle class="fl" cx="{rnd.uniform(0, W):.0f}" cy="0" r="{r:.1f}" fill="#fff" opacity="{rnd.uniform(.5, .95):.2f}" '
+                 f'style="--dx:{rnd.uniform(-30, 30):.0f}px;animation-duration:{rnd.uniform(6, 14):.1f}s;'
+                 f'animation-delay:-{rnd.uniform(0, 14):.1f}s"/>')
+    txt = "#e5e7eb" if dark else "#1f2328"
+    o.append(f'<rect x="14" y="12" width="340" height="56" rx="8" fill="{"#0b1430" if dark else "#ffffff"}" opacity=".55"/>'
+             f'<text x="24" y="30" font-size="13" font-weight="700" fill="{txt}">🎄 the contribution range · {today.year}</text>'
+             f'<text x="24" y="45" font-size="10" fill="{txt}" opacity=".8">'
+             f'peak height ∝ √(weekly contributions) · {sum(weeks)} this year</text>')
+    o.append(f'<text x="24" y="60" font-size="10" fill="{txt}" opacity=".8">merry commits &amp; a happy new yield ✦</text></g>'
+             f'<rect width="{W}" height="{H}" rx="12" fill="none" stroke="{t["line"]}"/></svg>')
+    return "".join(o)
+
+
+WIDGETS = {"ticker": ticker, "stars": stars, "xmas": xmas}
 
 
 def main():

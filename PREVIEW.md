@@ -5,3 +5,6 @@
 
 ## 2 · Constellations (MST + single-linkage clusters)
 <picture><source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/ghism137/ghism137/output/stars-dark.svg"><img src="https://raw.githubusercontent.com/ghism137/ghism137/output/stars.svg" width="100%"></picture>
+
+## 3 · 🎄 Christmas range — peaks = weekly contributions, Santa flies the ridge
+<picture><source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/ghism137/ghism137/output/xmas-dark.svg"><img src="https://raw.githubusercontent.com/ghism137/ghism137/output/xmas.svg" width="100%"></picture>
