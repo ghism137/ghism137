@@ -400,6 +400,63 @@ def _tree(x, base, h, dark, rnd, lights=True):
     return "".join(g)
 
 
+FACADES = ["#b23a3a", "#d9a441", "#2f6f73", "#efe2c7", "#8c5a3c", "#5b7fa6"]
+
+
+def _house(cx, ground, bw, hh, rh, i, v, rnd):
+    """Gabled European townhouse: coloured or half-timbered facade, lit windows,
+    door with a wreath, snowy roof with eave lights, chimney smoke."""
+    x0, x1, yt = cx - bw / 2, cx + bw / 2, ground - hh
+    fac = FACADES[i % len(FACADES)]
+    timber = fac == "#efe2c7"
+    g = [f'<g class="mt" style="animation-delay:{i * .07:.2f}s">',
+         f'<rect x="{x0:.1f}" y="{yt:.1f}" width="{bw:.1f}" height="{hh:.1f}" fill="{fac}" stroke="#3b2a22" stroke-width=".8"/>']
+    floors = max(1, int(hh // 17))
+    if timber:  # Fachwerk beams
+        for f in range(1, floors + 1):
+            y = ground - f * hh / floors
+            g.append(f'<line x1="{x0:.1f}" x2="{x1:.1f}" y1="{y:.1f}" y2="{y:.1f}" stroke="#5a3325" stroke-width="1.6"/>')
+        for xx in (x0 + 2, cx, x1 - 2):
+            g.append(f'<line x1="{xx:.1f}" x2="{xx:.1f}" y1="{yt:.1f}" y2="{ground:.1f}" stroke="#5a3325" stroke-width="1.6"/>')
+    # windows: two per floor above the ground floor, warm candle light
+    for f in range(1, floors):
+        y = ground - (f + .72) * hh / floors
+        for wx in (cx - bw * .27, cx + bw * .13):
+            lit = rnd.random() < .8
+            g.append(f'<rect x="{wx:.1f}" y="{y:.1f}" width="{bw * .14:.1f}" height="{min(10, hh / floors * .55):.1f}" '
+                     f'fill="{"#ffd27a" if lit else "#2b3346"}" stroke="#3b2a22" stroke-width=".6"'
+                     f'{" class=" + chr(34) + "cw" + chr(34) + " style=" + chr(34) + f"animation-delay:{rnd.uniform(0, 1.8):.2f}s" + chr(34) if lit else ""}/>')
+    # door + wreath
+    dw, dh = bw * .2, min(14, hh * .55)
+    g.append(f'<rect x="{cx - dw / 2:.1f}" y="{ground - dh:.1f}" width="{dw:.1f}" height="{dh:.1f}" rx="{dw / 2:.1f}" fill="#4a2b1d"/>'
+             f'<circle cx="{cx:.1f}" cy="{ground - dh * .62:.1f}" r="{dw * .3:.1f}" fill="none" stroke="#2e7d32" stroke-width="1.8"/>'
+             f'<circle cx="{cx:.1f}" cy="{ground - dh * .62 + dw * .3:.1f}" r="1.1" fill="#d32f2f"/>')
+    if floors == 1 and hh > 14:  # tiny house: one window beside the door
+        g.append(f'<rect x="{cx + bw * .18:.1f}" y="{ground - hh * .7:.1f}" width="{bw * .14:.1f}" height="{hh * .35:.1f}" fill="#ffd27a" class="cw"/>')
+    # chimney + smoke (behind roof line, drawn first)
+    chx = cx + bw * .2
+    g.append(f'<rect x="{chx:.1f}" y="{yt - rh * .75:.1f}" width="{bw * .12:.1f}" height="{rh * .6:.1f}" fill="#7a3b2e"/>'
+             f'<rect x="{chx - 1:.1f}" y="{yt - rh * .78:.1f}" width="{bw * .12 + 2:.1f}" height="3" fill="#fff"/>')
+    if v:
+        for k in range(3):
+            g.append(f'<circle class="sm" cx="{chx + bw * .06:.1f}" cy="{yt - rh * .82:.1f}" r="3" fill="#dfe6f2" '
+                     f'style="animation-delay:{k:.0f}s"/>')
+    # roof with snow, eave lights
+    g.append(f'<path d="M{x0 - 4:.1f},{yt:.1f} L{cx:.1f},{yt - rh:.1f} L{x1 + 4:.1f},{yt:.1f} Z" fill="#5a3325"/>'
+             f'<path d="M{x0 - 5:.1f},{yt + 1:.1f} L{cx:.1f},{yt - rh - 2:.1f} L{x1 + 5:.1f},{yt + 1:.1f} '
+             f'L{x1 - 1:.1f},{yt - 3:.1f} L{cx:.1f},{yt - rh + 6:.1f} L{x0 + 1:.1f},{yt - 3:.1f} Z" fill="#fbfdff"/>')
+    for k in range(1, 8):
+        tt = k / 8
+        for (ax, bx) in ((x0 - 4, cx), (cx, x1 + 4)):
+            lx = ax + (bx - ax) * tt
+            ly = (yt + (yt - rh - yt) * tt) if ax < cx else (yt - rh + rh * tt)
+            g.append(f'<circle class="lt" cx="{lx:.1f}" cy="{ly + 3:.1f}" r="1.3" '
+                     f'fill="{["#ff5252", "#ffd54f", "#40c4ff", "#69f0ae"][(k + i) % 4]}" '
+                     f'style="animation-delay:{rnd.uniform(0, 1.4):.2f}s"/>')
+    g.append("</g>")
+    return "".join(g)
+
+
 def _month_commits():
     """Last 12 months (incl. current): commits per month (contributions if repo data is missing)."""
     today = max(DAILY)
@@ -420,8 +477,8 @@ def _month_commits():
 
 
 def xmas(grid, t):
-    """One snowy mountain per month (height ∝ √commits), a Christmas tree at its foot
-    that grows with the same count, and Santa's sleigh flying over the summits."""
+    """A European Christmas street: one house per month (facade height ∝ √commits),
+    small trees between the houses, the moon in the middle and Santa's sleigh over the roofs."""
     W, H = 900, 320
     dark = t is THEME["dark"]
     rnd = random.Random(2512)
@@ -442,7 +499,10 @@ def xmas(grid, t):
            "@keyframes gallop{50%{transform:translateY(-1.5px)}}.team{animation:gallop .35s ease-in-out infinite}"
            "@keyframes glow{50%{opacity:.4}}.nose{animation:glow .8s ease-in-out infinite}"
            "@keyframes rise{from{transform:scaleY(0)}to{transform:scaleY(1)}}"
-           ".mt{transform-box:fill-box;transform-origin:bottom;animation:rise 1.2s cubic-bezier(.2,.8,.2,1) both}")
+           ".mt{transform-box:fill-box;transform-origin:bottom;animation:rise 1.2s cubic-bezier(.2,.8,.2,1) both}"
+           "@keyframes smoke{0%{transform:translate(0,0) scale(.6);opacity:.7}100%{transform:translate(8px,-26px) scale(1.6);opacity:0}}"
+           ".sm{transform-box:fill-box;transform-origin:center;animation:smoke 3s ease-out infinite}"
+           "@keyframes candle{0%,100%{opacity:1}40%{opacity:.75}70%{opacity:.9}}.cw{animation:candle 1.8s ease-in-out infinite}")
     o = [f'<svg xmlns="http://www.w3.org/2000/svg" width="{W}" height="{H}" viewBox="0 0 {W} {H}">',
          f'<style>text{{font-family:{MONO}}}{css}</style><defs>'
          f'<linearGradient id="sky" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="{sky[0]}"/>'
@@ -455,46 +515,35 @@ def xmas(grid, t):
         for _ in range(70):
             o.append(f'<circle class="st" cx="{rnd.uniform(0, W):.0f}" cy="{rnd.uniform(0, H * .5):.0f}" '
                      f'r="{rnd.uniform(.4, 1.2):.1f}" fill="#fff" style="animation-delay:{rnd.uniform(0, 2.6):.1f}s"/>')
-        o.append(f'<circle cx="{W - 90}" cy="54" r="44" fill="url(#moon)"/><circle cx="{W - 90}" cy="54" r="15" fill="#fff8dc"/>')
+        o.append(f'<circle cx="{W / 2}" cy="58" r="58" fill="url(#moon)"/><circle cx="{W / 2}" cy="58" r="22" fill="#fff8dc"/>'
+                 f'<circle cx="{W / 2 - 7}" cy="52" r="4" fill="#efe6c2"/><circle cx="{W / 2 + 6}" cy="64" r="3" fill="#efe6c2"/>')
     else:
-        o.append(f'<circle cx="{W - 90}" cy="54" r="38" fill="#fff" opacity=".55"/><circle cx="{W - 90}" cy="54" r="17" fill="#fff"/>')
+        o.append(f'<circle cx="{W / 2}" cy="58" r="48" fill="#fff" opacity=".55"/><circle cx="{W / 2}" cy="58" r="22" fill="#fff"/>')
 
-    # mountains, drawn tallest first so smaller ones sit in front
+    # snowy street
+    o.append(f'<rect x="0" y="{GROUND}" width="{W}" height="{H - GROUND}" fill="#f1f6fd"/>'
+             f'<path d="M0,{GROUND} Q{W * .25},{GROUND - 5} {W * .5},{GROUND} T{W},{GROUND}" fill="#f1f6fd"/>')
+    # one house per month; facade height ∝ √commits
     peaks = []
     for i, v in enumerate(vals):
         cx = step * (i + .5)
-        hh = 18 + (GROUND - TOP - 18) * sq(v)
-        peaks.append((cx, GROUND - hh, hh, v, i))
-    for cx, top, hh, v, i in sorted(peaks, key=lambda p: -p[2]):
-        half = max(step * .75, hh * .95)
-        lx, rx = cx - half, cx + half
-        jag = " ".join(f"L{cx + (k / 6) * half * .25 + rnd.uniform(-3, 3):.1f},{top + k / 6 * hh:.1f}" for k in range(1, 7))
-        o.append(f'<g class="mt" style="animation-delay:{i * .07:.2f}s">'
-                 f'<path d="M{lx:.1f},{GROUND} L{cx:.1f},{top:.1f} L{rx:.1f},{GROUND} Z" fill="{lit}" stroke="{edge}" stroke-width="1"/>'
-                 f'<path d="M{cx:.1f},{top:.1f} {jag} L{rx:.1f},{GROUND} Z" fill="{shade}"/>'
-                 + (f'<path d="M{cx - half * .35:.1f},{top + hh * .62:.1f} l{half * .08:.1f},{-hh * .06:.1f} '
-                    f'l{half * .07:.1f},{hh * .05:.1f}" stroke="{rock}" stroke-width="1.2" fill="none" opacity=".5"/>'
-                    if hh > 60 else "")
-                 + '</g>')
-    # count above every summit
-    for cx, top, hh, v, i in peaks:
-        o.append(f'<text x="{cx:.0f}" y="{top - 8:.0f}" font-size="11" font-weight="700" text-anchor="middle" '
-                 f'fill="{txt}">{v}</text>')
-    # snowy ground
-    o.append(f'<path d="M0,{GROUND - 4} Q{W * .25},{GROUND - 12} {W * .5},{GROUND - 3} T{W},{GROUND - 6} '
-             f'L{W},{H} L0,{H} Z" fill="#f1f6fd"/>')
-    # one tree per month at the mountain's foot — taller with more commits
-    for cx, top, hh, v, i in peaks:
-        th = 10 + 52 * sq(v) if v else 0
-        tx = cx + step * .28
-        if th:
-            o.append(_tree(tx, GROUND + 6, th, dark, rnd, lights=v > 0))
-        else:
-            o.append(f'<path d="M{tx - 4:.1f},{GROUND + 6} l4,-7 4,7 Z" fill="{"#1b4d2e" if dark else "#2e6b3f"}" opacity=".6"/>')
-        o.append(f'<text x="{cx:.0f}" y="{H - 10}" font-size="10" text-anchor="middle" fill="#5b7396">'
+        bw = step * .62
+        rh = bw * .55                                   # steep gabled roof
+        hh = 20 + (GROUND - TOP - rh - 20) * sq(v)      # facade height
+        top = GROUND - hh - rh
+        peaks.append((cx, top, hh, v, i))
+        o.append(_house(cx, GROUND, bw, hh, rh, i, v, rnd))
+        o.append(f'<text x="{cx:.0f}" y="{top - 10:.0f}" font-size="11" font-weight="700" text-anchor="middle" '
+                 f'fill="{txt}">{v}</text>'
+                 f'<text x="{cx:.0f}" y="{H - 10}" font-size="10" text-anchor="middle" fill="#5b7396">'
                  f'{months[i].strftime("%b")}</text>')
-    # sleigh over the summits
-    fly = [(-160, peaks[0][1] - 50)] + [(cx - 40, top - 42) for cx, top, *_ in peaks] + [(W + 160, peaks[-1][1] - 60)]
+    # a small tree between neighbouring houses, taller after busier months
+    for cx, top, hh, v, i in peaks:
+        if i < 11:
+            th = 12 + 30 * sq(v)
+            o.append(_tree(cx + step / 2, GROUND + 4, th, dark, rnd, lights=v > 0))
+    # sleigh over the rooftops
+    fly = [(-160, peaks[0][1] - 50)] + [(cx - 40, top - 40) for cx, top, *_ in peaks] + [(W + 160, peaks[-1][1] - 60)]
     team = (SANTA + "".join(_reindeer(x, nose=(x == 70)) for x in (22, 46, 70)) +
             '<path d="M16 8 Q20 2 24 1 M16 8 L70 -2" stroke="#c9a227" stroke-width=".8" fill="none"/>')
     o.append(f'<g><g class="team">{team}</g><animateMotion dur="14s" repeatCount="indefinite" path="{_smooth(fly)}"/></g>')
@@ -507,8 +556,8 @@ def xmas(grid, t):
                  f'style="--dx:{rnd.uniform(-30, 30):.0f}px;animation-duration:{rnd.uniform(6, 14):.1f}s;'
                  f'animation-delay:-{rnd.uniform(0, 14):.1f}s"/>')
     o.append(f'<rect x="14" y="12" width="360" height="56" rx="8" fill="{"#0b1430" if dark else "#ffffff"}" opacity=".55"/>'
-             f'<text x="24" y="30" font-size="13" font-weight="700" fill="{txt}">🎄 the contribution range · {today.year}</text>'
-             f'<text x="24" y="45" font-size="10" fill="{txt}" opacity=".8">one peak + one tree per month · '
+             f'<text x="24" y="30" font-size="13" font-weight="700" fill="{txt}">🎄 the commit village · {today.year}</text>'
+             f'<text x="24" y="45" font-size="10" fill="{txt}" opacity=".8">one house per month · '
              f'height ∝ √{unit} · {sum(vals)} in 12 months</text>'
              f'<text x="24" y="60" font-size="10" fill="{txt}" opacity=".8">merry commits &amp; a happy new yield ✦</text></g>'
              f'<rect width="{W}" height="{H}" rx="12" fill="none" stroke="{t["line"]}"/></svg>')

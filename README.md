@@ -54,7 +54,7 @@ $ cat now.txt
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/ghism137/ghism137/output/xmas-dark.svg">
-  <img src="https://raw.githubusercontent.com/ghism137/ghism137/output/xmas.svg" alt="one snowy peak and one Christmas tree per month, height by commits; Santa's sleigh flies over" width="100%">
+  <img src="https://raw.githubusercontent.com/ghism137/ghism137/output/xmas.svg" alt="a European Christmas street: one house per month, height by commits; Santa's sleigh flies over" width="100%">
 </picture>
 
 <p align="center">
