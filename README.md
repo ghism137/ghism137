@@ -44,11 +44,11 @@ $ cat now.txt
 
 🥉 **Third Prize — ICPC Northern Vietnam (2024)** · competed in AI Hackathon Phenikaa (2025) · Coursera certificates (AWS, IBM, Google, Meta)
 
-### 🦆 `$ ./duck --eat contributions`
+### ✦ `$ ./constellation --from contributions`
 
 <picture>
-  <source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/ghism137/ghism137/output/duck-dark.svg">
-  <img src="https://raw.githubusercontent.com/ghism137/ghism137/output/duck.svg" alt="duck eating contributions" width="100%">
+  <source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/ghism137/ghism137/output/stars-dark.svg">
+  <img src="https://raw.githubusercontent.com/ghism137/ghism137/output/stars.svg" alt="contribution constellation — active days joined by a minimum spanning tree" width="100%">
 </picture>
 
 <p align="center">

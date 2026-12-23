@@ -5,8 +5,6 @@ Contribution widgets for the profile README — each one is an animated SVG
 
     ticker   $GHISM candlestick chart (price = EMA of daily contributions)
     stars    active days as stars, joined by a minimum spanning tree (Prim order)
-    life     Conway's Game of Life seeded with the contribution grid (B3/S23)
-    swim     a duck swims across the grid; commit cells ripple
 
 Usage:
     python widgets.py --user ghism137 --out dist            # needs GITHUB_TOKEN
@@ -29,12 +27,10 @@ THEME = {
     "light": dict(bg="#fbfaf6", panel="#ffffff", line="#d8d4c7", fg="#1f2328", mute="#6e7781",
                   acc="#0a7c42", amb="#b35c00", red="#c2410c",
                   levels=["#ebedf0", "#9be9a8", "#40c463", "#30a14e", "#216e39"],
-                  water=["#dbeafe", "#bfdbfe", "#93c5fd", "#60a5fa", "#2563eb"],
                   sky="#f3f1ea", star="#0a7c42", edge="#b9b29c"),
     "dark": dict(bg="#0b0f0c", panel="#0f1512", line="#1f2a24", fg="#d7e3dc", mute="#6b7d73",
                  acc="#39d98a", amb="#ffb347", red="#ff6b6b",
                  levels=["#161b22", "#0e4429", "#006d32", "#26a641", "#39d353"],
-                 water=["#0b1a2e", "#102a4c", "#16406f", "#1f5ea3", "#3b82f6"],
                  sky="#070b14", star="#e8f1ff", edge="#2a3b5c"),
 }
 
@@ -223,102 +219,7 @@ def stars(grid, t):
     return "".join(out)
 
 
-# ───────────────────────── 3. Game of Life ─────────────────────────
-def life(grid, t, gens=48, frame=0.28):
-    C, R = len(grid), 7
-    board = [[1 if (grid[c][r] and grid[c][r][1] > 0) else 0 for c in range(C)] for r in range(R)]
-    hist, seen = [board], {}
-    for g in range(gens):
-        key = tuple(map(tuple, board))
-        if key in seen:
-            break
-        seen[key] = g
-        nb = [[0] * C for _ in range(R)]
-        for r in range(R):
-            for c in range(C):
-                s = sum(board[(r + dr) % R][(c + dc) % C] for dr in (-1, 0, 1) for dc in (-1, 0, 1)
-                        if dr or dc)
-                nb[r][c] = 1 if (s == 3 or (board[r][c] and s == 2)) else 0
-        board = nb
-        hist.append(board)
-    hist += [hist[-1]] * 6  # hold the last frame
-    G = len(hist)
-    dur = G * frame
-    CELL, PITCH, MX, MY = 11, 14, 24, 44
-    W, H = MX * 2 + C * PITCH - 3, MY + R * PITCH + 34
-    out = [svg_open(W, H, t)]
-    dead, alive = t["levels"][0], t["levels"][3]
-    seed_col = {(r, c): t["levels"][grid[c][r][1]] if grid[c][r] else dead for r in range(R) for c in range(C)}
-    for r in range(R):
-        for c in range(C):
-            vals = [seed_col[(r, c)]] + [alive if h[r][c] else dead for h in hist[1:]]
-            x, yv = MX + c * PITCH, MY + r * PITCH
-            if len(set(vals)) == 1:
-                out.append(f'<rect x="{x}" y="{yv}" width="{CELL}" height="{CELL}" rx="2" fill="{vals[0]}"/>')
-            else:
-                out.append(f'<rect x="{x}" y="{yv}" width="{CELL}" height="{CELL}" rx="2" fill="{vals[0]}">'
-                           f'<animate attributeName="fill" values="{";".join(vals)}" dur="{dur:.2f}s" '
-                           f'calcMode="discrete" repeatCount="indefinite"/></rect>')
-    pop = [sum(map(sum, h)) for h in hist]
-    out.append(f'<text x="{MX}" y="28" font-size="12" style="fill:{t["fg"]}">▦ game of life · seeded by my commits</text>'
-               f'<text x="{W - MX}" y="28" font-size="11" text-anchor="end">rule B3/S23 · torus · gen 0→{G - 7}</text>')
-    # generation counter: one text per frame, toggled with discrete animation
-    for g in range(G):
-        vis = ";".join("visible" if i == g else "hidden" for i in range(G))
-        out.append(f'<text x="{MX}" y="{H - 12}" font-size="11" visibility="hidden">gen {min(g, G - 7):>2} · population {pop[g]}'
-                   f'<animate attributeName="visibility" values="{vis}" dur="{dur:.2f}s" calcMode="discrete" '
-                   f'repeatCount="indefinite"/></text>')
-    out.append("</svg>")
-    return "".join(out)
-
-
-# ───────────────────────── 6. swimming duck ─────────────────────────
-DUCK = """<g class="bob"><path d="M-8 1 L-12 -3 L-7 4 Z" fill="#F5C518" stroke="#C99700" stroke-width=".6"/>
-<ellipse cx="-1" cy="3" rx="7.5" ry="5.2" fill="#FFD43B" stroke="#C99700" stroke-width=".6"/>
-<ellipse cx="-2.5" cy="3" rx="3.8" ry="2.3" fill="#F5C518"/>
-<circle cx="4.5" cy="-4" r="4.3" fill="#FFD43B" stroke="#C99700" stroke-width=".6"/>
-<path d="M8.2 -5 L12.8 -3.6 L8.2 -1.8 Z" fill="#FF8C1A"/><circle cx="5.6" cy="-5" r="1" fill="#1f2328"/></g>"""
-
-
-def swim(grid, t, step=0.06, pause=2.0):
-    CELL, PITCH, MX, MY = 11, 14, 22, 40
-    C = len(grid)
-    W, H = MX * 2 + C * PITCH - 3, MY + 7 * PITCH + 34
-    path = [(c, r) for c in range(C) for r in (range(7) if c % 2 == 0 else range(6, -1, -1))]
-    T = len(path) * step + pause
-    pct = lambda s: f"{100 * s / T:.3f}%"
-    css, body = [], []
-    for i, (c, r) in enumerate(path):
-        v = grid[c][r]
-        if not v:
-            continue
-        x, yv = MX + c * PITCH, MY + r * PITCH
-        lvl = v[1]
-        body.append(f'<rect x="{x}" y="{yv}" width="{CELL}" height="{CELL}" rx="2" fill="{t["water"][min(lvl, 4)]}"/>')
-        if lvl > 0:
-            t0 = (i + .5) * step
-            a, b = pct(t0), pct(min(t0 + 1.6, T - .01))
-            css.append(f"@keyframes r{i}{{0%,{a}{{transform:scale(0);opacity:0}}{pct(t0 + .02)}{{transform:scale(.1);opacity:.9}}"
-                       f"{b},100%{{transform:scale(1);opacity:0}}}}"
-                       f".r{i}{{transform-box:fill-box;transform-origin:center;animation:r{i} {T:.2f}s linear infinite}}")
-            cx, cy = x + CELL / 2, yv + CELL / 2
-            body.append(f'<circle class="r{i}" cx="{cx}" cy="{cy}" r="{6 + 3 * lvl}" fill="none" stroke="{t["water"][4]}" stroke-width="1.6"/>')
-    frames = "".join(f"{pct(i * step)}{{transform:translate({MX + c * PITCH + CELL / 2:.1f}px,{MY + r * PITCH + CELL / 2:.1f}px)}}"
-                     for i, (c, r) in enumerate(path))
-    lc, lr = path[-1]
-    frames += f"100%{{transform:translate({MX + lc * PITCH + 40:.1f}px,{MY + lr * PITCH + CELL / 2:.1f}px)}}"
-    css.append(f"@keyframes walk{{{frames}}}.duck{{animation:walk {T:.2f}s linear infinite}}"
-               "@keyframes bob{from{transform:translateY(0) rotate(-3deg)}to{transform:translateY(-1.2px) rotate(3deg)}}"
-               ".bob{animation:bob .5s ease-in-out infinite alternate}")
-    total = sum(d[2] for d in days(grid))
-    out = [svg_open(W, H, t, "".join(css)), *body,
-           f'<g class="duck"><g transform="scale(1.3)">{DUCK}</g></g>',
-           f'<text x="{MX}" y="26" font-size="12" style="fill:{t["fg"]}">🦆 duck pond · every ripple is a commit day</text>',
-           f'<text x="{MX}" y="{H - 12}" font-size="11">{total} contributions · deeper water = busier day</text></svg>']
-    return "".join(out)
-
-
-WIDGETS = {"ticker": ticker, "stars": stars, "life": life, "swim": swim}
+WIDGETS = {"ticker": ticker, "stars": stars}
 
 
 def main():

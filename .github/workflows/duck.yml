@@ -1,4 +1,4 @@
-name: Duck eats contributions 🦆
+name: Contribution widgets 🦆✦
 
 on:
   schedule:
@@ -23,7 +23,9 @@ jobs:
       - name: Generate duck SVGs
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-        run: python scripts/duck.py --user ${{ github.repository_owner }} --out dist
+        run: |
+          python scripts/duck.py --user ${{ github.repository_owner }} --out dist
+          python scripts/widgets.py --user ${{ github.repository_owner }} --out dist
 
       - name: Push to output branch
         uses: crazy-max/ghaction-github-pages@v4
