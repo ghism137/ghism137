@@ -60,9 +60,12 @@ def _absorb(cc):
         for n in repo["contributions"]["nodes"]:
             d = dt.date.fromisoformat(n["occurredAt"][:10])
             REPOS_BY_DAY.setdefault(d, {})[name] = n["commitCount"]
+    today = dt.date.today()
     for w in cc["contributionCalendar"]["weeks"]:
         for d in w["contributionDays"]:
-            DAILY[dt.date.fromisoformat(d["date"])] = d["contributionCount"]
+            day = dt.date.fromisoformat(d["date"])
+            if day <= today:  # the per-year calendar runs to Dec 31; drop future days
+                DAILY[day] = d["contributionCount"]
 
 
 def fetch(user, token):
@@ -144,7 +147,11 @@ def _bucket(d, unit):
 
 
 def _candles(path, span, unit):
-    idx0 = 0 if span is None else max(0, len(path) - span)
+    if span is None:  # ALL: skip the empty years before the first contribution
+        first = next((i for i, (_, c, _) in enumerate(path) if c > 0), 0)
+        idx0 = max(0, first - first % 30)
+    else:
+        idx0 = max(0, len(path) - span)
     prev = path[idx0 - 1][2] if idx0 > 0 else 0.0
     groups = {}
     for d, c, p in path[idx0:]:
@@ -168,7 +175,7 @@ def _xlabel(cd, i, n, unit, prev):
             return d.strftime("%a")
         return d.strftime("%b %d") if i % 5 == 0 else None
     if unit == "week":
-        return d.strftime("%b") if d.month != (prev["d"].month if prev else None) else None
+        return d.strftime("%b") if prev and d.month != prev["d"].month else None
     if n > 24:
         return str(d.year) if d.month == 1 or i == 0 else None
     return d.strftime("%b %y") if i % 2 == 0 else None
