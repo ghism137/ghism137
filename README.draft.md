@@ -16,7 +16,7 @@ ghism — Trần Thái Hưng · CS, Data Science & AI @ Phenikaa University
 
 $ cat now.txt
 → researcher @ Game Theory & AI Lab — RL for Nash equilibria
-→ exploring real-time 3D scene reconstruction (nuScenes / Waymo, DINOv2, V-JEPA)
+→ exploring real-time 3D scene reconstruction (nuScenes, Waymo)
 → capstone: RAG agent for Vietnamese labor law
 ```
 
