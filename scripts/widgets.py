@@ -123,7 +123,7 @@ def svg_open(w, h, t, css=""):
 
 # ───────────────────────── 1. $GHISM ticker ─────────────────────────
 ALPHA = 0.3
-FRAMES = [("1W", 7, "day"), ("1M", 30, "day"), ("1Y", 364, "week"), ("ALL", None, "month")]
+FRAMES = [("1W", 7, "day"), ("1M", 30, "day"), ("1Y", 364, "week")]
 
 
 def _price_path():
@@ -257,100 +257,83 @@ def ticker(grid, t, slot=6.0):
 
 
 # ───────────────────────── 2. MST constellation ─────────────────────────
-CLUSTER = {"light": ["#0a7c42", "#b35c00", "#2563eb", "#9333ea", "#c2410c", "#0e7490"],
-           "dark": ["#39d98a", "#ffb347", "#60a5fa", "#c084fc", "#ff6b6b", "#22d3ee"]}
-
-
 def stars(grid, t):
-    """Active days are stars at (week, weekday). Build the MST with Prim, then cut the
-    longest edges (single-linkage clustering): each remaining component is one
-    'constellation' = one burst of work, labelled with its dates and top repo."""
+    """One star per active day at (week, weekday), joined by the MST (drawn in Prim order).
+    Bottom strip: commits per repository over the same year."""
     W, H = 900, 300
-    pal = CLUSTER["dark" if t is THEME["dark"] else "light"]
     rnd = random.Random(137)
     act = [d for d in days(grid) if d[2] > 0]
     ncol = len(grid)
-    pts = [(40 + (W - 80) * (c + rnd.uniform(-.3, .3)) / max(ncol - 1, 1),
-            72 + (H - 130) * (r + rnd.uniform(-.35, .35)) / 6, lvl, cnt, date)
+    SKY_B = 214
+    pts = [(40 + (W - 80) * (c + rnd.uniform(-.35, .35)) / max(ncol - 1, 1),
+            50 + (SKY_B - 70) * (r + rnd.uniform(-.4, .4)) / 6, lvl, cnt, date)
            for c, r, cnt, lvl, date in act]
     n = len(pts)
     inT, best, par, order = [False] * n, [math.inf] * n, [-1] * n, []
-    best[0] = 0
+    best[0], total = 0, 0.0
     for _ in range(n):
         u = min((i for i in range(n) if not inT[i]), key=lambda i: best[i])
         inT[u] = True
         if par[u] >= 0:
-            order.append((par[u], u, best[u]))
+            order.append((par[u], u)); total += best[u]
         for v in range(n):
             if not inT[v]:
                 dd = math.dist(pts[u][:2], pts[v][:2])
                 if dd < best[v]:
                     best[v], par[v] = dd, u
-    # single-linkage cut: drop edges much longer than the typical edge (max 5 cuts)
-    ws = sorted(w for *_, w in order)
-    med = ws[len(ws) // 2] if ws else 0
-    cut = {e for e in sorted(order, key=lambda e: -e[2])[:5] if e[2] > 3 * med}
-    parent = list(range(n))
-    def find(x):
-        while parent[x] != x:
-            parent[x] = parent[parent[x]]; x = parent[x]
-        return x
-    for e in order:
-        if e not in cut:
-            parent[find(e[0])] = find(e[1])
-    comps = {}
-    for i in range(n):
-        comps.setdefault(find(i), []).append(i)
-    clusters = sorted(comps.values(), key=lambda m: min(pts[i][4] for i in m))
-    cid = {i: k for k, m in enumerate(clusters) for i in m}
-
     step = 0.09
-    css = ("@keyframes tw{50%{opacity:.4}}.s{animation:tw 3s ease-in-out infinite}"
+    css = ("@keyframes tw{50%{opacity:.35}}.s{animation:tw 3s ease-in-out infinite}"
            "@keyframes dr{to{stroke-dashoffset:0}}.e{animation:dr .5s ease forwards}"
-           "@keyframes fi{to{opacity:1}}.lb{opacity:0;animation:fi .6s ease forwards}")
+           "@keyframes gr{from{transform:scaleX(0)}to{transform:scaleX(1)}}"
+           ".bar{transform-box:fill-box;transform-origin:left;animation:gr 1s ease-out both}")
     out = [svg_open(W, H, t, css), f'<rect x="1" y="1" width="{W - 2}" height="{H - 2}" rx="12" fill="{t["sky"]}"/>']
     rs = random.Random(7)
-    for _ in range(110):
-        out.append(f'<circle cx="{rs.uniform(0, W):.0f}" cy="{rs.uniform(40, H - 30):.0f}" r=".6" fill="{t["mute"]}" opacity=".45"/>')
-    for i, (a_, b_, w) in enumerate(order):
-        L = w
-        if (a_, b_, w) in cut:
-            style = f'stroke="{t["edge"]}" stroke-width="1" stroke-dasharray="3 5" opacity=".7"'
-            out.append(f'<line x1="{pts[a_][0]:.1f}" y1="{pts[a_][1]:.1f}" x2="{pts[b_][0]:.1f}" y2="{pts[b_][1]:.1f}" {style}/>')
-            continue
-        col = pal[cid[a_] % len(pal)]
+    for _ in range(120):
+        out.append(f'<circle cx="{rs.uniform(0, W):.0f}" cy="{rs.uniform(36, SKY_B):.0f}" r=".6" fill="{t["mute"]}" opacity=".5"/>')
+    for i, (a_, b_) in enumerate(order):
+        L = math.dist(pts[a_][:2], pts[b_][:2])
         out.append(f'<line class="e" x1="{pts[a_][0]:.1f}" y1="{pts[a_][1]:.1f}" x2="{pts[b_][0]:.1f}" y2="{pts[b_][1]:.1f}" '
-                   f'stroke="{col}" stroke-opacity=".7" stroke-width="1.4" stroke-dasharray="{L:.1f}" stroke-dashoffset="{L:.1f}" '
+                   f'stroke="{t["edge"]}" stroke-width="1.2" stroke-dasharray="{L:.1f}" stroke-dashoffset="{L:.1f}" '
                    f'style="animation-delay:{i * step:.2f}s"/>')
+    deg = [0] * n
+    for a_, b_ in order:
+        deg[a_] += 1; deg[b_] += 1
+    hub = deg.index(max(deg)) if n else 0
     for i, (x, yv, lvl, cnt, date) in enumerate(pts):
-        col = pal[cid[i] % len(pal)]
-        out.append(f'<circle class="s" cx="{x:.1f}" cy="{yv:.1f}" r="{1.6 + lvl * 0.9:.1f}" fill="{col}" '
-                   f'style="animation-delay:{rnd.uniform(0, 3):.2f}s"><title>{date} · {cnt} contributions</title></circle>')
-    # cluster labels above each constellation
-    t_end = len(order) * step
-    for k, m in enumerate(clusters):
-        xs = [pts[i][0] for i in m]; ys = [pts[i][1] for i in m]
-        ds_ = sorted(pts[i][4] for i in m)
-        cnt = sum(pts[i][3] for i in m)
-        repo_c = {}
-        for d in ds_:
-            for rname, c in REPOS_BY_DAY.get(d, {}).items():
-                repo_c[rname] = repo_c.get(rname, 0) + c
-        top = max(repo_c, key=repo_c.get).split("/")[-1] if repo_c else ""
-        top = (top[:22] + "…") if len(top) > 23 else top
-        span = ds_[0].strftime("%b %d") if ds_[0] == ds_[-1] else f'{ds_[0].strftime("%b %d")}–{ds_[-1].strftime("%b %d")}'
-        line = f"{span} · {cnt}" + (f" · {top}" if top else "")
-        half = len(line) * 3.1 + 6
-        cx = min(max(sum(xs) / len(xs), 24 + half), W - 24 - half)
-        ly = 52 + (k % 2) * 14 if len(m) > 1 else min(ys) - 10
-        col = pal[k % len(pal)]
-        out.append(f'<text class="lb" x="{cx:.0f}" y="{ly:.0f}" font-size="10" text-anchor="middle" '
-                   f'style="fill:{col};animation-delay:{t_end * .6:.1f}s">{line}</text>')
-    out.append(f'<text x="24" y="28" font-size="12" style="fill:{t["fg"]}">✦ contribution constellations</text>'
+        r = 1.4 + lvl * 0.9 + (2.5 if i == hub else 0)
+        repos = REPOS_BY_DAY.get(date, {})
+        tip = f"{date} · {cnt} contributions" + (" · " + ", ".join(f"{k.split('/')[-1]} {v}" for k, v in repos.items()) if repos else "")
+        out.append(f'<circle class="s" cx="{x:.1f}" cy="{yv:.1f}" r="{r:.1f}" fill="{t["amb"] if i == hub else t["star"]}" '
+                   f'style="animation-delay:{rnd.uniform(0, 3):.2f}s"><title>{tip}</title></circle>')
+    # per-repo commit strip (same 12 months as the sky)
+    d0 = min(p[4] for p in pts) if pts else dt.date.today()
+    per = {}
+    for d, rp in REPOS_BY_DAY.items():
+        if d >= d0:
+            for k, v in rp.items():
+                per[k] = per.get(k, 0) + v
+    out.append(f'<line x1="24" x2="{W - 24}" y1="{SKY_B + 8}" y2="{SKY_B + 8}" stroke="{t["line"]}"/>')
+    if per:
+        top = sorted(per.items(), key=lambda kv: -kv[1])[:4]
+        mx = top[0][1]
+        colw = (W - 48) / len(top)
+        for k, (name, v) in enumerate(top):
+            x = 24 + k * colw
+            nm = name.split("/")[-1]
+            nm = nm[:24] + "…" if len(nm) > 25 else nm
+            out.append(f'<text x="{x:.0f}" y="{SKY_B + 30}" font-size="11" style="fill:{t["fg"]}">{nm}</text>'
+                       f'<rect class="bar" x="{x:.0f}" y="{SKY_B + 38}" width="{(colw - 60) * v / mx:.0f}" height="8" rx="2" '
+                       f'fill="{t["star"]}" style="animation-delay:{k * .15:.2f}s"/>'
+                       f'<text x="{x + (colw - 60) * v / mx + 6:.0f}" y="{SKY_B + 46}" font-size="11">{v}</text>')
+        rest = sum(per.values()) - sum(v for _, v in top)
+        foot = f"commits by repo · top {len(top)} of {len(per)}" + (f" · {rest} more elsewhere" if rest else "")
+    else:
+        foot = "commits by repo · (available when generated with the GitHub API)"
+    out.append(f'<text x="24" y="28" font-size="12" style="fill:{t["fg"]}">✦ contribution constellation</text>'
                f'<text x="{W - 24}" y="28" font-size="11" text-anchor="end">'
-               f'{n} active days · {len(clusters)} clusters · MST − {len(cut)} longest edges</text>'
-               f'<text x="24" y="{H - 12}" font-size="11">x = week · y = weekday · star size = activity · '
-               f'dashed = edges cut by single-linkage clustering</text>')
+               f'{n} stars · {len(order)} edges (Prim) · Σw = {total / 100:.2f}</text>'
+               f'<text x="24" y="{H - 14}" font-size="10">one star per active day (hover for repos) · '
+               f'<tspan style="fill:{t["amb"]}">hub</tspan> = highest-degree day · {foot}</text>')
     out.append("</svg>")
     return "".join(out)
 
@@ -417,107 +400,117 @@ def _tree(x, base, h, dark, rnd, lights=True):
     return "".join(g)
 
 
+def _month_commits():
+    """Last 12 months (incl. current): commits per month (contributions if repo data is missing)."""
+    today = max(DAILY)
+    m0 = today.replace(day=1)
+    months = []
+    for k in range(11, -1, -1):
+        y, m = m0.year, m0.month - k
+        while m <= 0:
+            m += 12; y -= 1
+        months.append(dt.date(y, m, 1))
+    src = ({d: sum(v.values()) for d, v in REPOS_BY_DAY.items()} if REPOS_BY_DAY else DAILY)
+    cnt = {m: 0 for m in months}
+    for d, c in src.items():
+        key = d.replace(day=1)
+        if key in cnt and d <= today:
+            cnt[key] += c
+    return months, [cnt[m] for m in months], today, ("commits" if REPOS_BY_DAY else "contributions")
+
+
 def xmas(grid, t):
-    """Peaks = weekly contributions over the last year (height ∝ √count), Santa flies the ridge."""
+    """One snowy mountain per month (height ∝ √commits), a Christmas tree at its foot
+    that grows with the same count, and Santa's sleigh flying over the summits."""
     W, H = 900, 320
     dark = t is THEME["dark"]
     rnd = random.Random(2512)
-    path = sorted(DAILY.items())
-    today = path[-1][0]
-    start = today - dt.timedelta(days=7 * 52 - 1)
-    weeks = [0] * 52
-    for d, c in path:
-        if d >= start:
-            weeks[(d - start).days // 7] += c
-    GROUND, TOP, X0, X1 = H - 46, 70, 0, W
-    peak = max(weeks) or 1
-    BASE = GROUND - 30  # foothills: a quiet week is a low hill, not flat ground
-    hgt = lambda v: BASE - (BASE - TOP) * math.sqrt(v / peak) + (6 if v == 0 else 0)
-    xs = [X0 + (X1 - X0) * (i + .5) / 52 for i in range(52)]
-    ridge = [(X0 - 10, hgt(0))] + [(x, hgt(v)) for x, v in zip(xs, weeks)] + [(X1 + 10, hgt(0))]
-    ridge_d = _smooth(ridge)
-    mount = ridge_d + f" L{X1 + 10},{H} L{X0 - 10},{H} Z"
-    snowline = BASE - (BASE - TOP) * 0.45
+    months, vals, today, unit = _month_commits()
+    GROUND, TOP = H - 40, 96
+    mx = max(vals) or 1
+    step = W / 12
+    sq = lambda v: math.sqrt(v / mx)
 
     sky = ("#0b1430", "#1d2b5a", "#3a3f7a") if dark else ("#9cc3e6", "#cfe3f5", "#f3f8fc")
-    mcol = ("#4a5f9e", "#1a2550") if dark else ("#5d7fa8", "#3c5678")
-    far = "#1a2550" if dark else "#bcd0e6"
+    lit, shade, rock = (("#e8eefb", "#9fb0d3", "#5b6b92") if dark else ("#ffffff", "#c3d3e8", "#7d93b2"))
+    txt = "#e5e7eb" if dark else "#1f2328"
+    edge = "#7f93bb" if dark else "#8aa3c4"
     css = ("@keyframes fall{from{transform:translate(0,-20px)}to{transform:translate(var(--dx),340px)}}"
            ".fl{animation:fall linear infinite}"
            "@keyframes tw{50%{opacity:.25}}.st{animation:tw 2.6s ease-in-out infinite}"
            "@keyframes blink{50%{opacity:.2}}.lt{animation:blink 1.4s steps(2) infinite}"
            "@keyframes gallop{50%{transform:translateY(-1.5px)}}.team{animation:gallop .35s ease-in-out infinite}"
-           "@keyframes glow{50%{opacity:.4}}.nose{animation:glow .8s ease-in-out infinite}")
+           "@keyframes glow{50%{opacity:.4}}.nose{animation:glow .8s ease-in-out infinite}"
+           "@keyframes rise{from{transform:scaleY(0)}to{transform:scaleY(1)}}"
+           ".mt{transform-box:fill-box;transform-origin:bottom;animation:rise 1.2s cubic-bezier(.2,.8,.2,1) both}")
     o = [f'<svg xmlns="http://www.w3.org/2000/svg" width="{W}" height="{H}" viewBox="0 0 {W} {H}">',
          f'<style>text{{font-family:{MONO}}}{css}</style><defs>'
          f'<linearGradient id="sky" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="{sky[0]}"/>'
          f'<stop offset=".6" stop-color="{sky[1]}"/><stop offset="1" stop-color="{sky[2]}"/></linearGradient>'
-         f'<linearGradient id="mt" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="{mcol[0]}"/>'
-         f'<stop offset="1" stop-color="{mcol[1]}"/></linearGradient>'
          f'<radialGradient id="moon"><stop offset="0" stop-color="#fffbe6"/><stop offset=".35" stop-color="#fff3c4" stop-opacity=".9"/>'
          f'<stop offset="1" stop-color="#fff3c4" stop-opacity="0"/></radialGradient>'
-         f'<clipPath id="mclip"><path d="{mount}"/></clipPath><clipPath id="card"><rect width="{W}" height="{H}" rx="12"/></clipPath></defs>',
-         '<g clip-path="url(#card)">',
-         f'<rect width="{W}" height="{H}" fill="url(#sky)"/>']
+         f'<clipPath id="card"><rect width="{W}" height="{H}" rx="12"/></clipPath></defs>',
+         '<g clip-path="url(#card)">', f'<rect width="{W}" height="{H}" fill="url(#sky)"/>']
     if dark:
         for _ in range(70):
-            o.append(f'<circle class="st" cx="{rnd.uniform(0, W):.0f}" cy="{rnd.uniform(0, H * .55):.0f}" '
+            o.append(f'<circle class="st" cx="{rnd.uniform(0, W):.0f}" cy="{rnd.uniform(0, H * .5):.0f}" '
                      f'r="{rnd.uniform(.4, 1.2):.1f}" fill="#fff" style="animation-delay:{rnd.uniform(0, 2.6):.1f}s"/>')
-        o.append(f'<circle cx="{W - 110}" cy="62" r="46" fill="url(#moon)"/><circle cx="{W - 110}" cy="62" r="16" fill="#fff8dc"/>')
+        o.append(f'<circle cx="{W - 90}" cy="54" r="44" fill="url(#moon)"/><circle cx="{W - 90}" cy="54" r="15" fill="#fff8dc"/>')
     else:
-        o.append(f'<circle cx="{W - 110}" cy="62" r="40" fill="#fff" opacity=".55"/><circle cx="{W - 110}" cy="62" r="18" fill="#fff"/>')
-    # far decorative range
-    fr = [(x, GROUND - 40 - 50 * abs(math.sin(x / 70)) - 20 * abs(math.sin(x / 23))) for x in range(-20, W + 40, 30)]
-    o.append(f'<path d="{_smooth(fr)} L{W + 40},{H} L-20,{H} Z" fill="{far}" opacity=".55"/>')
-    # main range + snow caps
-    o.append(f'<path d="{mount}" fill="url(#mt)"/>')
-    zig = " ".join(f"L{x},{snowline + (6 if i % 2 else 0) + 4 * math.sin(x / 9):.1f}" for i, x in enumerate(range(W + 20, -30, -15)))
-    o.append(f'<g clip-path="url(#mclip)"><path d="M-30,0 L{W + 20},0 {zig} Z" fill="#f8fbff"/>'
-             f'<path d="M-30,0 L{W + 20},0 {zig} Z" fill="#cfe0f5" opacity=".35" transform="translate(4,3)"/></g>')
-    # summit flag on the highest week
-    ip = max(range(52), key=lambda i: weeks[i])
-    px, py = xs[ip], hgt(weeks[ip])
-    fdir = -1 if px > W - 40 else 1
-    wk0 = start + dt.timedelta(days=7 * ip)
-    o.append(f'<path d="M{px:.1f},{py:.1f} L{px:.1f},{py - 22:.1f}" stroke="{t["fg"] if not dark else "#e5e7eb"}" stroke-width="1.2"/>'
-             f'<path d="M{px:.1f},{py - 22:.1f} l{12 * fdir},4 {-12 * fdir},4 Z" fill="#c8102e"/>'
-             f'<text x="{px - 16:.1f}" y="{py - 12:.1f}" font-size="10" text-anchor="end" '
-             f'fill="{"#e5e7eb" if dark else "#1f2328"}">summit · week of {wk0.strftime("%b %d")} · {weeks[ip]}</text>')
-    # month labels (drawn on the snow, after the trees)
-    months = []
-    for i in range(52):
-        d = start + dt.timedelta(days=7 * i)
-        if i and d.month != (d - dt.timedelta(days=7)).month:
-            months.append(f'<text x="{xs[i]:.0f}" y="{H - 7}" font-size="9" text-anchor="middle" fill="#5b7396">{d.strftime("%b")}</text>')
-    # snowy ground + trees
-    o.append(f'<path d="M0,{H - 26} Q{W * .25},{H - 38} {W * .5},{H - 28} T{W},{H - 30} L{W},{H} L0,{H} Z" fill="#f1f6fd"/>')
-    for x in sorted(rnd.uniform(10, W - 10) for _ in range(16)):
-        hh = rnd.uniform(24, 46)
-        o.append(_tree(x, H - 24 + rnd.uniform(-3, 6), hh, dark, rnd, lights=rnd.random() < .55))
-    o.extend(months)
-    # sleigh flying along the ridge
-    fly = [(x - 60, y - 46) for x, y in ridge[::3]] + [(W + 160, ridge[-1][1] - 60)]
-    fly = [(-160, fly[0][1])] + fly
+        o.append(f'<circle cx="{W - 90}" cy="54" r="38" fill="#fff" opacity=".55"/><circle cx="{W - 90}" cy="54" r="17" fill="#fff"/>')
+
+    # mountains, drawn tallest first so smaller ones sit in front
+    peaks = []
+    for i, v in enumerate(vals):
+        cx = step * (i + .5)
+        hh = 18 + (GROUND - TOP - 18) * sq(v)
+        peaks.append((cx, GROUND - hh, hh, v, i))
+    for cx, top, hh, v, i in sorted(peaks, key=lambda p: -p[2]):
+        half = max(step * .75, hh * .95)
+        lx, rx = cx - half, cx + half
+        jag = " ".join(f"L{cx + (k / 6) * half * .25 + rnd.uniform(-3, 3):.1f},{top + k / 6 * hh:.1f}" for k in range(1, 7))
+        o.append(f'<g class="mt" style="animation-delay:{i * .07:.2f}s">'
+                 f'<path d="M{lx:.1f},{GROUND} L{cx:.1f},{top:.1f} L{rx:.1f},{GROUND} Z" fill="{lit}" stroke="{edge}" stroke-width="1"/>'
+                 f'<path d="M{cx:.1f},{top:.1f} {jag} L{rx:.1f},{GROUND} Z" fill="{shade}"/>'
+                 + (f'<path d="M{cx - half * .35:.1f},{top + hh * .62:.1f} l{half * .08:.1f},{-hh * .06:.1f} '
+                    f'l{half * .07:.1f},{hh * .05:.1f}" stroke="{rock}" stroke-width="1.2" fill="none" opacity=".5"/>'
+                    if hh > 60 else "")
+                 + '</g>')
+    # count above every summit
+    for cx, top, hh, v, i in peaks:
+        o.append(f'<text x="{cx:.0f}" y="{top - 8:.0f}" font-size="11" font-weight="700" text-anchor="middle" '
+                 f'fill="{txt}">{v}</text>')
+    # snowy ground
+    o.append(f'<path d="M0,{GROUND - 4} Q{W * .25},{GROUND - 12} {W * .5},{GROUND - 3} T{W},{GROUND - 6} '
+             f'L{W},{H} L0,{H} Z" fill="#f1f6fd"/>')
+    # one tree per month at the mountain's foot — taller with more commits
+    for cx, top, hh, v, i in peaks:
+        th = 10 + 52 * sq(v) if v else 0
+        tx = cx + step * .28
+        if th:
+            o.append(_tree(tx, GROUND + 6, th, dark, rnd, lights=v > 0))
+        else:
+            o.append(f'<path d="M{tx - 4:.1f},{GROUND + 6} l4,-7 4,7 Z" fill="{"#1b4d2e" if dark else "#2e6b3f"}" opacity=".6"/>')
+        o.append(f'<text x="{cx:.0f}" y="{H - 10}" font-size="10" text-anchor="middle" fill="#5b7396">'
+                 f'{months[i].strftime("%b")}</text>')
+    # sleigh over the summits
+    fly = [(-160, peaks[0][1] - 50)] + [(cx - 40, top - 42) for cx, top, *_ in peaks] + [(W + 160, peaks[-1][1] - 60)]
     team = (SANTA + "".join(_reindeer(x, nose=(x == 70)) for x in (22, 46, 70)) +
             '<path d="M16 8 Q20 2 24 1 M16 8 L70 -2" stroke="#c9a227" stroke-width=".8" fill="none"/>')
-    o.append(f'<g><g class="team">{team}</g>'
-             f'<animateMotion dur="14s" repeatCount="indefinite" path="{_smooth(fly)}"/></g>')
-    # sparkle trail
+    o.append(f'<g><g class="team">{team}</g><animateMotion dur="14s" repeatCount="indefinite" path="{_smooth(fly)}"/></g>')
     for k in range(6):
         o.append(f'<circle r="{1.6 - k * .2:.1f}" fill="#ffe082" opacity="{.9 - k * .13:.2f}">'
                  f'<animateMotion dur="14s" begin="-{(k + 1) * .12:.2f}s" repeatCount="indefinite" path="{_smooth(fly)}"/></circle>')
-    # snowfall
     for _ in range(90):
         r = rnd.uniform(.8, 2.4)
         o.append(f'<circle class="fl" cx="{rnd.uniform(0, W):.0f}" cy="0" r="{r:.1f}" fill="#fff" opacity="{rnd.uniform(.5, .95):.2f}" '
                  f'style="--dx:{rnd.uniform(-30, 30):.0f}px;animation-duration:{rnd.uniform(6, 14):.1f}s;'
                  f'animation-delay:-{rnd.uniform(0, 14):.1f}s"/>')
-    txt = "#e5e7eb" if dark else "#1f2328"
-    o.append(f'<rect x="14" y="12" width="340" height="56" rx="8" fill="{"#0b1430" if dark else "#ffffff"}" opacity=".55"/>'
+    o.append(f'<rect x="14" y="12" width="360" height="56" rx="8" fill="{"#0b1430" if dark else "#ffffff"}" opacity=".55"/>'
              f'<text x="24" y="30" font-size="13" font-weight="700" fill="{txt}">🎄 the contribution range · {today.year}</text>'
-             f'<text x="24" y="45" font-size="10" fill="{txt}" opacity=".8">'
-             f'peak height ∝ √(weekly contributions) · {sum(weeks)} this year</text>')
-    o.append(f'<text x="24" y="60" font-size="10" fill="{txt}" opacity=".8">merry commits &amp; a happy new yield ✦</text></g>'
+             f'<text x="24" y="45" font-size="10" fill="{txt}" opacity=".8">one peak + one tree per month · '
+             f'height ∝ √{unit} · {sum(vals)} in 12 months</text>'
+             f'<text x="24" y="60" font-size="10" fill="{txt}" opacity=".8">merry commits &amp; a happy new yield ✦</text></g>'
              f'<rect width="{W}" height="{H}" rx="12" fill="none" stroke="{t["line"]}"/></svg>')
     return "".join(o)
 
