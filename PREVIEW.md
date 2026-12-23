@@ -1,10 +1,7 @@
-# Contribution widget previews
+# Contribution widget previews (live data)
 
-> Preview data is rebuilt from the duck SVG (levels exact, daily counts approximated). The real version uses exact counts from the GitHub API.
+## 1 · $GHISM — cycles 1W → 1M → 1Y → ALL every 6 s
+<picture><source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/ghism137/ghism137/output/ticker-dark.svg"><img src="https://raw.githubusercontent.com/ghism137/ghism137/output/ticker.svg" width="100%"></picture>
 
-## 1 · $GHISM ticker
-<picture><source media="(prefers-color-scheme: dark)" srcset="./preview/ticker-dark.svg"><img src="./preview/ticker.svg" width="100%"></picture>
-
-## 2 · MST constellation
-<picture><source media="(prefers-color-scheme: dark)" srcset="./preview/stars-dark.svg"><img src="./preview/stars.svg" width="100%"></picture>
-
+## 2 · Constellations (MST + single-linkage clusters)
+<picture><source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/ghism137/ghism137/output/stars-dark.svg"><img src="https://raw.githubusercontent.com/ghism137/ghism137/output/stars.svg" width="100%"></picture>
