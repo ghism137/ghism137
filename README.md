@@ -1,8 +1,8 @@
 <div align="center">
 
 <picture>
-  <source media="(prefers-color-scheme: dark)" srcset="./assets/banner-xmas-dark.svg">
-  <img src="./assets/banner-xmas-light.svg" alt="ghism@terminal — Trần Thái Hưng" width="100%">
+  <source media="(prefers-color-scheme: dark)" srcset="./assets/banner-dark.svg">
+  <img src="./assets/banner-light.svg" alt="ghism@terminal — Trần Thái Hưng" width="100%">
 </picture>
 
 <a href="https://ghism137.github.io"><img src="https://img.shields.io/badge/portfolio-ghism137.github.io-1faf6b?style=flat-square&logo=githubpages&logoColor=white"></a>
@@ -21,9 +21,8 @@ $ cat now.txt
 ```
 
 
-<p align="center"><img src="./assets/garland.svg" width="100%" alt=""></p>
 
-### 🎁 `$ ls ./projects`
+### `$ ls ./projects`
 
 | | | |
 |:-:|---|---|
@@ -38,36 +37,35 @@ $ cat now.txt
 
 <sub>Also: protein–protein structure prediction with AlphaFold3 (data side: folding runs, dataset collection & processing), 2026.</sub>
 
-### 🧦 `$ pip list --user`
+### `$ pip list --user`
 
 <p>
   <img src="https://skillicons.dev/icons?i=py,cpp,pytorch,sklearn,opencv,latex,git,docker,aws&perline=9" alt="skills">
 </p>
 
-### ⭐ `$ tail -1 achievements.log`
+### `$ tail -1 achievements.log`
 
 🥉 **Third Prize — ICPC Northern Vietnam (2024)** · competed in AI Hackathon Phenikaa (2025) · Coursera certificates (AWS, IBM, Google, Meta)
 
 
 
-### 📊 `$ gh analytics`
+### `$ gh analytics`
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/ghism137/ghism137/output/stats-dark.svg">
   <img src="https://raw.githubusercontent.com/ghism137/ghism137/output/stats.svg" alt="GitHub analytics: yearly totals, streaks, top languages, weekly rhythm" width="100%">
 </picture>
 
-<p align="center"><img src="./assets/garland.svg" width="100%" alt=""></p>
 
-### 🎄 `$ ./santa --fly-over contributions`
+### `$ ./ticker $GHISM`
 
 <picture>
-  <source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/ghism137/ghism137/output/xmas-dark.svg">
-  <img src="https://raw.githubusercontent.com/ghism137/ghism137/output/xmas.svg" alt="a terrace of red-brick Christmas houses, one per month, height by commits; Santa's sleigh flies over" width="100%">
+  <source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/ghism137/ghism137/output/ticker-dark.svg">
+  <img src="https://raw.githubusercontent.com/ghism137/ghism137/output/ticker.svg" alt="$GHISM candlestick chart of contributions, cycling 1W / 1M / 1Y" width="100%">
 </picture>
 
 <p align="center">
   <a href="mailto:tranthaihung137@gmail.com">tranthaihung137@gmail.com</a> ·
   <a href="https://ghism137.github.io">ghism137.github.io</a><br>
-  <sub>loss.backward() — life.forward() · 🎅 merry commits &amp; a happy new yield</sub>
+  <sub>loss.backward() — life.forward()</sub>
 </p>
